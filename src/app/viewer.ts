@@ -10,6 +10,38 @@ import { Animator, type Frame } from '../core/anim/evaluate';
 import type { Clip } from '../core/anim/clips';
 import { localTransform, quatOf } from '../core/rig/rig';
 
+export interface LiveCameraView {
+  key: string;
+  label: string;
+  title: string;
+  fov: number;
+  /** Offset from the live face/eye anchor to the look-at point, at character height 1.75 m. */
+  target: [number, number, number];
+  /** Camera offset from the look-at point, at character height 1.75 m. */
+  offset: [number, number, number];
+  /** Minimum horizontal framing in metres; the camera pulls back on narrow viewports. */
+  minWidth: number;
+}
+
+/**
+ * Go Live presentation camera views. Keys 1-9 and 0 select them in the live
+ * header. Every view is anchored to the animated eye midpoint, so the framing
+ * follows facial mocap and head rotation; the offsets are scaled to character height.
+ */
+export const LIVE_CAMERA_VIEWS: readonly LiveCameraView[] = [
+  { key: '1', label: 'Face', title: 'Full-face macro close-up', fov: 28, target: [0, -0.032, 0], offset: [0.012, 0.008, 0.52], minWidth: 0.24 },
+  { key: '2', label: 'Eyes', title: 'Eyes and brows macro', fov: 28, target: [0, 0.004, 0.012], offset: [0, 0.008, 0.29], minWidth: 0.17 },
+  { key: '3', label: 'Smile', title: 'Mouth and cheeks close-up', fov: 28, target: [0, -0.082, 0.012], offset: [0.008, 0.01, 0.39], minWidth: 0.20 },
+  { key: '4', label: '3/4 face', title: 'Three-quarter face close-up', fov: 30, target: [0, -0.035, 0], offset: [0.43, 0.055, 0.63], minWidth: 0.28 },
+  { key: '5', label: 'Portrait', title: 'Head and shoulders portrait', fov: 30, target: [0, -0.058, 0], offset: [0.12, 0.02, 0.95], minWidth: 0.38 },
+  { key: '6', label: 'Beauty', title: 'Elevated three-quarter portrait', fov: 28, target: [0, -0.05, 0], offset: [-0.36, 0.16, 0.9], minWidth: 0.38 },
+  { key: '7', label: 'Profile', title: 'Side head profile', fov: 28, target: [0, -0.035, 0], offset: [0.70, 0.025, 0.08], minWidth: 0.32 },
+  { key: '8', label: 'Bust', title: 'Head and upper chest', fov: 30, target: [0, -0.24, 0], offset: [0.16, 0.035, 1.45], minWidth: 0.64 },
+  { key: '9', label: 'Full body', title: 'Full-body view', fov: 30, target: [0, -0.79, 0], offset: [1.58, 0.17, 4.78], minWidth: 0.82 },
+  { key: '0', label: 'Wide', title: 'Wide scene with floor and space', fov: 30, target: [0, -0.75, 0], offset: [2.35, 0.8, 5.9], minWidth: 0.82 },
+];
+export const DEFAULT_LIVE_VIEW = '5';
+
 /** three.js viewport that displays a generated Character. */
 export class Viewer {
   readonly renderer: THREE.WebGLRenderer;
@@ -60,6 +92,17 @@ export class Viewer {
   private tmpParentInv = new THREE.Quaternion();
   private tmpDesiredQuat = new THREE.Quaternion();
   private tmpEuler = new THREE.Euler();
+  private liveCameraKey: string | null = null;
+  private liveSaved: {
+    position: THREE.Vector3; quaternion: THREE.Quaternion; target: THREE.Vector3;
+    fov: number; enabled: boolean; autoRotate: boolean;
+  } | null = null;
+  private liveTarget = new THREE.Vector3();
+  private liveVecA = new THREE.Vector3();
+  private liveVecB = new THREE.Vector3();
+  private liveVecC = new THREE.Vector3();
+  private liveEyeL = new THREE.Vector3();
+  private liveEyeR = new THREE.Vector3();
 
   constructor(private canvas: HTMLCanvasElement, private textureUrl: (file: string) => string) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -114,7 +157,7 @@ export class Viewer {
     this.resize();
     const loop = () => {
       this.tick();
-      this.controls.update();
+      if (!this.liveCameraKey) this.controls.update();
       this.renderer.render(this.scene, this.camera);
       requestAnimationFrame(loop);
     };
@@ -360,6 +403,7 @@ export class Viewer {
     const swimming = this.clip?.category === 'Swimming';
     this.floor.water.visible = swimming;this.floor.ground.visible = this.floor.grid.visible = !swimming;
     this.updateVehicle(frame,t);
+    if (this.liveCameraKey) this.applyLiveCamera();
     this.onTick?.(this.clip, t);
   }
 
@@ -424,6 +468,82 @@ export class Viewer {
   setSkeleton(on: boolean) {
     this.showSkeleton = on;
     if (this.helper) this.helper.visible = on;
+  }
+
+  /**
+   * Enter, change or leave the clean Go Live camera rig. Passing a view key
+   * ('1'..'9','0') disables OrbitControls and makes the active view follow the
+   * live face. Passing null restores the exact pre-live camera and controls.
+   */
+  setLiveCamera(key: string | null): void {
+    if (!key) {
+      this.liveCameraKey = null;
+      const saved = this.liveSaved;
+      if (saved) {
+        this.camera.position.copy(saved.position);
+        this.camera.quaternion.copy(saved.quaternion);
+        this.camera.fov = saved.fov;
+        this.camera.updateProjectionMatrix();
+        this.controls.target.copy(saved.target);
+        this.controls.enabled = saved.enabled;
+        this.controls.autoRotate = saved.autoRotate;
+        this.liveSaved = null;
+        this.controls.update();
+      }
+      return;
+    }
+    if (!LIVE_CAMERA_VIEWS.some((view) => view.key === key)) return;
+    if (!this.liveSaved) {
+      this.liveSaved = {
+        position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone(),
+        target: this.controls.target.clone(), fov: this.camera.fov,
+        enabled: this.controls.enabled, autoRotate: this.controls.autoRotate,
+      };
+    }
+    this.liveCameraKey = key;
+    this.controls.enabled = false;
+    this.controls.autoRotate = false;
+    this.applyLiveCamera();
+  }
+
+  get liveView(): string | null {
+    return this.liveCameraKey;
+  }
+
+  /** Position the camera for the active Go Live view using live eye/bone positions. */
+  private applyLiveCamera(): void {
+    const shot = LIVE_CAMERA_VIEWS.find((view) => view.key === this.liveCameraKey);
+    if (!shot) return;
+    this.mesh?.updateMatrixWorld(true);
+    const k = (this.height || 1.75) / 1.75;
+    const left = this.bones.find((bone) => bone.name === 'LeftEye');
+    const right = this.bones.find((bone) => bone.name === 'RightEye');
+    if (left && right) {
+      left.getWorldPosition(this.liveEyeL);
+      right.getWorldPosition(this.liveEyeR);
+      this.liveVecA.lerpVectors(this.liveEyeL, this.liveEyeR, 0.5);
+    } else {
+      const head = this.bones.find((bone) => bone.name === 'Head');
+      if (head) {
+        head.getWorldPosition(this.liveVecA);
+        this.liveVecA.y += 0.045 * k;
+        this.liveVecA.z += 0.08 * k;
+      } else {
+        this.liveVecA.set(0, (this.height || 1.75) * 0.93, 0.02);
+      }
+    }
+    this.liveTarget.copy(this.liveVecA).addScaledVector(this.liveVecB.fromArray(shot.target), k);
+    const offset = this.liveVecC.fromArray(shot.offset).multiplyScalar(k);
+    const aspect = Math.max(0.25, this.camera.aspect || 1);
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(shot.fov / 2));
+    const minDistance = (shot.minWidth * k) / (2 * tanHalf * aspect);
+    const baseDistance = Math.max(0.001, offset.length());
+    offset.multiplyScalar(Math.max(1, minDistance / baseDistance));
+    this.camera.fov = shot.fov;
+    this.camera.position.copy(this.liveTarget).add(offset);
+    this.camera.lookAt(this.liveTarget);
+    this.controls.target.copy(this.liveTarget);
+    this.camera.updateProjectionMatrix();
   }
 
   /**

@@ -8,6 +8,7 @@
  */
 import { FACE_SHAPE_NAMES } from '../../core/face';
 import type { Ctx } from '../ui/context';
+import { LIVE_CAMERA_VIEWS, DEFAULT_LIVE_VIEW } from '../viewer';
 import {
   DEMO_PERFORMANCES, SEMANTIC, SEMANTIC_SHORT, clamp, decodeSemantic,
   gnmExpression, gnmFaceWeights, type ShapeWeights,
@@ -45,6 +46,10 @@ export function gnmMocapPanel(ctx: Ctx): void {
   const presetEl = $id('gnm-presets');
   const cameraBtn = $id<HTMLButtonElement>('gnm-camera');
   const goLiveBtn = $id<HTMLButtonElement>('gnm-go-live');
+  const liveUi = $id('gnm-live-ui');
+  const liveViewsEl = $id('gnm-live-views');
+  const liveExitBtn = $id<HTMLButtonElement>('gnm-live-exit');
+  const liveStateEl = $id('gnm-live-state');
   const gainInput = $id<HTMLInputElement>('gnm-gain');
   const mirrorInput = $id<HTMLInputElement>('gnm-mirror');
   const headInput = $id<HTMLInputElement>('gnm-head');
@@ -52,6 +57,8 @@ export function gnmMocapPanel(ctx: Ctx): void {
   let engineLoad: Promise<GnmHeadTheatre> | undefined;
   let tracker: FaceMocap | undefined;
   let isOpen = false;
+  let presentation = false;
+  let liveView = DEFAULT_LIVE_VIEW;
   let source: Source = 'idle';
   let presetWeights: ShapeWeights = {};
   let manualWeights: ShapeWeights = {};
@@ -91,6 +98,16 @@ export function gnmMocapPanel(ctx: Ctx): void {
     b.addEventListener('click', () => { void startPreset(demo.id); });
     presetEl.append(b); presetButtons.push(b);
   }
+  const liveButtons = new Map<string, HTMLButtonElement>();
+  for (const view of LIVE_CAMERA_VIEWS) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'gnm-live-view';
+    b.dataset.view = view.key; b.title = `${view.key} · ${view.title} (press ${view.key})`;
+    b.setAttribute('aria-label', `${view.key}: ${view.title}`); b.setAttribute('aria-pressed', 'false');
+    const num = document.createElement('b'); num.textContent = view.key;
+    const label = document.createElement('span'); label.textContent = view.label;
+    b.append(num, label); b.addEventListener('click', () => setLiveView(view.key));
+    liveViewsEl.append(b); liveButtons.set(view.key, b);
+  }
   function markPreset(id: string) {
     for (const b of presetButtons) b.setAttribute('aria-pressed', b.dataset.preset === id ? 'true' : 'false');
   }
@@ -107,6 +124,29 @@ export function gnmMocapPanel(ctx: Ctx): void {
     goLiveBtn.innerHTML = `<span class="gnm-live-dot"></span> ${live ? 'End live' : 'Go Live'}`;
     goLiveBtn.classList.toggle('gnm-live-on', live);
     goLiveBtn.setAttribute('aria-pressed', String(live));
+  }
+  function setLiveView(key: string) {
+    if (!LIVE_CAMERA_VIEWS.some((view) => view.key === key)) return;
+    liveView = key;
+    for (const [k, b] of liveButtons) {
+      const on = k === key; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on));
+    }
+    if (presentation) ctx.viewer.setLiveCamera(key);
+  }
+  function enterPresentation() {
+    if (presentation) return;
+    presentation = true;
+    document.body.classList.add('gnm-live-mode');
+    liveUi.hidden = false;
+    liveStateEl.textContent = 'CAMERA LIVE';
+    setLiveView(liveView);
+  }
+  function exitPresentation() {
+    if (!presentation) return;
+    presentation = false;
+    document.body.classList.remove('gnm-live-mode');
+    liveUi.hidden = true;
+    ctx.viewer.setLiveCamera(null);
   }
   function getFaceNames(): string[] {
     const ch = ctx.store.current;
@@ -159,6 +199,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
   }
   function stopAll(message = 'Stopped. The character’s own animations and resting face are active again.') {
     statusSerial++;
+    exitPresentation();
     tracker?.stop();
     source = 'idle';
     activePreset = '';
@@ -194,6 +235,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
     if (!await prepareEngine()) return;
     const demo = DEMO_PERFORMANCES.find((d) => d.id === id);
     if (!demo) return;
+    exitPresentation();
     tracker?.stop(); panel.classList.remove('gnm-camera-on'); cameraBtn.disabled = false; syncLiveButtons();
     activePreset = id; presetWeights = demo.weights; source = 'preset'; wake('preset'); markPreset(id);
     captureEmpty.innerHTML = `<span>${demo.label.toUpperCase()}</span><small>GNM φ → this character’s face targets</small>`;
@@ -214,6 +256,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
       lastFrame = null;
       setBase(`Camera live · MediaPipe ${tracker.backend} · 52 face scores → GNM.`); say(status.dataset.base ?? '');
       panel.classList.toggle('gnm-mirror', mirror);
+      enterPresentation();
     } catch (e) {
       cameraBtn.disabled = false; syncLiveButtons();
       panel.classList.remove('gnm-camera-on');
@@ -222,6 +265,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
   }
   async function startDemo() {
     if (!await prepareEngine()) return;
+    exitPresentation();
     tracker?.stop(); panel.classList.remove('gnm-camera-on'); cameraBtn.disabled = false; syncLiveButtons();
     activePreset = ''; markPreset('');
     demoStep = 0; demoT = 0; demoFrom = {};
@@ -269,6 +313,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
     setOpen(true);
     void startCamera().finally(() => { goLiveBtn.disabled = false; });
   });
+  liveExitBtn.addEventListener('click', () => setOpen(false));
   $id('gnm-demo').addEventListener('click', () => void startDemo());
   $id('gnm-stop').addEventListener('click', () => { stopAll(); setBase('Ready. Press Go Live for webcam mocap, or try a performance below.'); });
   mirrorInput.addEventListener('change', () => { mirror = mirrorInput.checked; panel.classList.toggle('gnm-mirror', mirror); });
@@ -282,6 +327,18 @@ export function gnmMocapPanel(ctx: Ctx): void {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && isOpen && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) setOpen(false);
   });
+  // Clean Go Live mode owns digits and Escape while it is on screen.
+  window.addEventListener('keydown', (e) => {
+    if (!presentation || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (isOpen) setOpen(false); else stopAll();
+      return;
+    }
+    if (e.key.length === 1 && e.key >= '0' && e.key <= '9') {
+      e.preventDefault(); e.stopPropagation(); setLiveView(e.key);
+    }
+  }, true);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && (source === 'camera')) stopAll('Camera paused because the tab is in the background.');
   });
@@ -345,12 +402,17 @@ export function gnmMocapPanel(ctx: Ctx): void {
     engine?.evaluate(smoothPhi, poseDeg, now);
 
     if (source === 'camera' && tracker) {
+      if (tracker.lastError) {
+        const msg = tracker.lastError; tracker.lastError = ''; setBase(''); stopAll();
+        say(`Tracking error: ${msg}`, true, true); return;
+      }
       trackerStat.textContent = tracker.lastError ? 'Tracker error' : detected ? `${tracker.backend} · ${detectorFps.toFixed(0)} fps` : 'Searching…';
       if (tracker.lastError) { const msg = tracker.lastError; tracker.lastError = ''; setBase(''); say(`Tracking error: ${msg}`, true, true); }
     } else if (source === 'demo') trackerStat.textContent = 'Demo loop';
     else if (source === 'preset') trackerStat.textContent = `GNM preset${activePreset ? ': ' + activePreset : ''}`;
     else if (source === 'manual') trackerStat.textContent = 'External frame';
     captureTag.textContent = `GNM · ${source === 'demo' ? 'demo' : source === 'camera' ? (detected ? 'face locked' : 'searching') : source === 'manual' ? 'input' : 'preset'}`;
+    if (presentation) liveStateEl.textContent = detected ? 'FACE LOCKED' : 'SEARCHING';
     updateReadouts();
   }
 
@@ -359,8 +421,11 @@ export function gnmMocapPanel(ctx: Ctx): void {
     get open() { return isOpen; }, get source() { return source; }, get faceNames() { return [...faceNames]; }, get semantic() { return Array.from(semantic); },
     get phi() { return Array.from(smoothPhi); }, get weights() { return Array.from(faceWeights); }, get activeTargets() { return activeTargets; },
     get pose() { return { ...pose }; }, get engine() { return engine; }, get tracker() { return tracker; },
+    get presentation() { return presentation; }, get liveView() { return liveView; },
     setOpen, startDemo: () => void startDemo(), startPreset: (id: string) => void startPreset(id), stop: () => stopAll(),
+    setLiveView,
     inject(weights: ShapeWeights, matrix: number[] | null = null, hasFace = true) {
+      exitPresentation();
       tracker?.stop(); panel.classList.remove('gnm-camera-on');
       manualWeights = weights; manualMatrix = matrix; manualHasFace = hasFace; activePreset = ''; markPreset('');
       source = 'manual'; wake('manual'); setCaptureState('manual'); setBase('External frame input (debug).'); status.textContent = status.dataset.base ?? '';

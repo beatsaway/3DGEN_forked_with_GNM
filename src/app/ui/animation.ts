@@ -17,7 +17,10 @@ export function animationBar(ctx: Ctx): { playClip: (id: string) => void; setAct
   const { store, viewer } = ctx;
   const animBar = $('#anim-bar');
   const quick = el('div', {className:'anim-quick',role:'group',ariaLabel:'Quick animations'}),player=el('div',{className:'anim-player'}),options=el('div',{id:'anim-options',className:'anim-options'});
-  const progress = el('div', { className: 'anim-progress' }, el('div'));
+  const progress = el('div', {
+    className: 'anim-progress', role: 'progressbar', ariaLabel: 'Animation playback progress',
+    title: 'Animation playback progress — loops with the current clip. This is not a download or loading bar.',
+  }, el('div'));
   // Idle plays by default ("rigged idle").
   let activeClip = 'idle';
   const animButtons = new Map<string, HTMLButtonElement>();

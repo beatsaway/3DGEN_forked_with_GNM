@@ -6,6 +6,8 @@ The fork introduction and the upstream README are in [`README.md`](README.md); t
 
 ![GNM Face driving the generated character](tests/artifacts/gnm-face-preset.png)
 
+![Clean Go Live mode with the top view bar and portrait framing](tests/artifacts/gnm-go-live.png)
+
 ## Run
 
 The fork already includes the built `public/assets` and local face-mocap files in this workspace. On a fresh checkout:
@@ -18,18 +20,43 @@ npm run setup-assets       # downloads CC0 MakeHuman data, builds public/assets
 npm run dev                # http://127.0.0.1:5173/app/
 ```
 
-Open `/app/`, wait for a character to build, then press the amber **Go Live** button in the top-right view toolbar. It opens the GNM Face panel and starts real-time webcam mocap immediately. **GNM Face** opens the panel without starting the camera. The webcam needs `http://127.0.0.1`/localhost or HTTPS. Nothing is uploaded: MediaPipe WASM and `face_landmarker.task` are served locally from this folder.
+Open `/app/`, wait for a character to build, then press the amber **Go Live** button in the top-right view toolbar. It starts real-time webcam mocap and immediately enters **clean Go Live presentation mode**: the editor disappears and only the character plus a compact top view bar remain. **GNM Face** opens the learning/performance panel without starting the camera. The webcam needs `http://127.0.0.1`/localhost or HTTPS. Nothing is uploaded: MediaPipe WASM and `face_landmarker.task` are served locally from this folder.
 
 ## Use
 
-1. **Go Live** (toolbar button, or the primary button inside the GNM Face panel) loads MediaPipe Face Landmarker (GPU delegate with CPU fallback), asks for the webcam, and switches the character to live inference. Both buttons become **End live** with a pulsing red indicator; the mirrored preview, tracker backend/fps and "Face locked" status appear in the panel. The character's face and, when enabled, its head follow you in real time.
-2. Press **End live** (either button) or **Stop** to immediately remove the override and release the camera. The character returns to Ara's own animation fills and resting expression.
+1. **Go Live** (toolbar button, or the primary button inside the GNM Face panel) loads MediaPipe Face Landmarker (GPU delegate with CPU fallback), asks for the webcam, and switches the character to live inference. The character's face and, when enabled, its head follow you in real time.
+2. Once the camera starts, the app enters the clean Go Live presentation described below. Press **Esc** (or click **Esc · Exit live** in the header) to stop the camera, restore the normal editor UI and return the camera to the exact view you had before Go Live. The character returns to Ara's own animation fills and resting expression. Closing the panel or using **Stop** in the normal editor also ends the live override.
 3. **Demo loop** exercises the same GNM path with no camera: a timed sequence of ARKit-style performances fades through GNM φ into the face.
 4. **Quick performances** (Rest, Smile, Surprise, Pucker, Funnel, Frown, Wink L, Wink R) hold a synthetic GNM performance. Useful for comparing face-shape behaviour on different generated characters.
 5. **Mirror** swaps left/right scores and flips the yaw/roll signs for the selfie view while live. **Follow head** applies the MediaPipe facial transform matrix to the character's `Head` bone. **Face close-up** toggles the existing close-up camera while the panel stays open.
 6. **Expression gain** scales the GNM φ layer; close the panel (× or Escape) to release the camera and return control to Ara.
 
 While GNM Face is active, GNM weights replace facial morph influences each animation frame, but the body clip keeps playing underneath. Turning the panel off restores normal facial animation exactly (the override then does nothing). Export is not blocked by the panel; face drivers are a live-view feature, not baked into exported animations.
+
+### Clean Go Live presentation mode
+
+As soon as the webcam starts, the editor chrome is hidden: the left builder panel, GNM Face panel, view HUD, animation bar, export buttons and Ask Ara all disappear. The 3D viewport fills the window, and the only remaining UI is a slim translucent header at the top.
+
+- The header shows **GO LIVE** with a live face-lock indicator (`SEARCHING` / `FACE LOCKED`) on the left.
+- Its ten buttons can be clicked or selected with the number keys **1 2 3 4 5 6 7 8 9 0**.
+- **Esc** or the **Esc · Exit live** button leaves live mode and releases the camera.
+
+| Key | View | What it frames |
+|---:|---|---|
+| 1 | Face | Full-face macro close-up |
+| 2 | Eyes | Eyes and brows macro |
+| 3 | Smile | Mouth, nose and cheeks close-up |
+| 4 | 3/4 face | Flattering three-quarter face close-up |
+| 5 | Portrait | Head and shoulders (default) |
+| 6 | Beauty | Slightly elevated three-quarter portrait |
+| 7 | Profile | Side head profile |
+| 8 | Bust | Head and upper chest |
+| 9 | Full body | Full-body shot |
+| 0 | Wide | Wide shot with floor and surrounding space |
+
+Every view is anchored to the animated eye midpoint, so close-ups follow the face and head as you perform. The camera pulls back automatically when the window is narrow, and restores your previous editor camera/controls exactly when you leave. Mouse orbit is disabled in clean mode so the numbered shots stay deterministic. On a touch device, tap the numbered header buttons; the header's exit button replaces Esc.
+
+**About the moving bar in the normal editor:** the thin bar inside the animation bar is *animation-clip playback progress*, not a download. The default `Idle` clip loops, so the bar fills and resets repeatedly. The actual loading indicator is the blue shimmer at the very top of the page and only appears during character regeneration. Both bars are hidden in clean Go Live mode.
 
 ## Data path
 
@@ -61,7 +88,7 @@ The generated character is a MakeHuman/CC0-derived mesh with shape names such as
 | `src/app/gnm/solver.ts` | Loads official GNM bundle locally and runs its solver (source-head RMS + sanity) on a throttle |
 | `src/app/gnm/tracker.ts` | MediaPipe Face Landmarker wrapper, getUserMedia capture, matrix→Euler pose |
 | `src/app/gnm/panel.ts` | GNM Face HUD, smoothing, demo loop, camera, head pose, debug hooks |
-| `src/app/viewer.ts` (small change) | optional `setFaceOverride()` applied after the clip mixer |
+| `src/app/viewer.ts` | optional `setFaceOverride()` after the clip mixer; `setLiveCamera()` Go Live camera rig with 10 anchored views |
 | `app/index.html`, `src/app/style.css`, `src/app/main.ts` | button, panel markup and mounting |
 | `public/gnm/` | official Google GNM browser data + solver bundle (also used by `metahuman_gnm`) |
 | `public/mediapipe/wasm/` | local WASM runtime from `@mediapipe/tasks-vision@0.10.18` |
@@ -87,7 +114,7 @@ npx vite build               # production bundle
 - a synthetic tracker frame (ARKit scores + yaw matrix) produced active GNM face targets, the actual GNM head evaluated (RMS > 0), and the character's head rotated by about 25–28°;
 - **Stop** set Viewer's face override back to null and returned control to Ara;
 - **Demo loop** produced active face targets, head sway and GNM head RMS displacement;
-- The toolbar **Go Live** button opened the GNM Face panel and started live inference in Chrome's built-in fake webcam test: MediaPipe loaded its local WASM/model (GPU backend), video capture was live, the mirrored preview appeared, both toolbar and panel buttons switched to **End live**, zero runtime tracker error occurred, and Stop returned them to **Go Live**. The fake test pattern contains no face, so it validates startup/inference plumbing and live state, not face-lock accuracy on a real person.
+- The toolbar **Go Live** button started live inference in Chrome's built-in fake webcam test: MediaPipe loaded its local WASM/model (GPU backend) and video capture was live. The app then entered clean presentation mode: the body had `gnm-live-mode`, the viewport filled the window, the editor panel, animation bar, HUD, export controls, GNM panel and Ask Ara all reported `display:none`, and the new header showed 10 view buttons. Keys 1–9 and 0 produced 10 distinct camera positions (checked via real keyboard events); view 5 was active by default. **Esc** stopped the webcam, restored the editor UI and exact pre-live camera, and returned the button to **Go Live**. The fake test pattern contains no face, so it validates startup/inference plumbing, clean mode and view controls, not face-lock accuracy on a real person.
 - No application errors were reported in the browser console (the TensorFlow Lite informational XNNPACK line is ignored by the check).
 
 The pure mapping tests cover 25 assertions: rest is zero; smile drives mouthSmile + light squint without opening the jaw; surprise opens jaw/widens eyes/raises brows; pucker/frown/winks drive the expected shapes; mirror swaps sides; semantic decode recovers planted activities; head-matrix Euler extraction works.

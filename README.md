@@ -6,10 +6,12 @@ This is an exploration, not a replacement for the upstream project or a producti
 
 ![GNM Face driving a generated 3D Gen character](tests/artifacts/gnm-face-preset.png)
 
+![Clean Go Live presentation mode with the top view bar](tests/artifacts/gnm-go-live.png)
+
 ## What this fork adds
 
 - **GNM Face** — Google's GNM expression basis (21 φ components) and its published semantic face mapping drive the generated character's own MakeHuman-style facial blendshapes (`jawOpen`, `mouthSmile`, `eyeBlinkLeft`, `eyeSquintRight`, and so on). The adapter lives in [`src/app/gnm/mapping.ts`](src/app/gnm/mapping.ts).
-- **Go Live webcam mocap** — the amber **Go Live** button in the `/app/` view toolbar (and the matching button inside the GNM Face panel) opens MediaPipe Face Landmarker, asks for the webcam and drives the character's face and head in real time. Both buttons become **End live**; pressing either releases the camera and returns facial control to Ara. There is also a **GNM Face** panel with a demo loop, held performances, mirror, follow-head and expression gain.
+- **Go Live webcam mocap + clean presentation mode** — the amber **Go Live** button in the `/app/` view toolbar (or the one inside the GNM Face panel) opens MediaPipe Face Landmarker, asks for the webcam and drives the character's face and head in real time. Once the camera starts, the editor chrome disappears and the character fills the window beneath a compact top bar. Click its numbered buttons—or press **1 2 3 4 5 6 7 8 9 0**—for ten face-led camera views (face macro, eyes, smile, three-quarter, portrait, beauty, profile, bust, full body, wide). Press **Esc** (or the header's **Esc · Exit live** button) to stop the camera and restore the editor. A **GNM Face** panel also offers a demo loop, held performances, mirror, follow-head and expression gain.
 - **On-device tracker** — MediaPipe Tasks Vision WASM and `face_landmarker.task` are bundled locally. Video never leaves the browser.
 - **Local GNM runtime** — Google's official GNM browser bundle (`gnm_data.js`, `sec5_widget.js`) is included under `public/gnm/`.
 - **A runnable checkout** — the CC0 MakeHuman-derived character data (`public/assets/`) is included, so after `npm install` the builder works without first downloading the large MakeHuman source packs.
@@ -26,7 +28,7 @@ npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173/app/`, wait for a character to build, then press **Go Live**. Allow camera access in the browser. On Windows, double-click `run.bat` to do the same thing. The webcam requires localhost/127.0.0.1 or HTTPS.
+Open `http://127.0.0.1:5173/app/`, wait for a character to build, then press **Go Live**. Allow camera access in the browser. Use keys **1–9/0** for camera views and **Esc** to leave Go Live. On Windows, double-click `run.bat` to do the same thing. The webcam requires localhost/127.0.0.1 or HTTPS.
 
 ## Scope and honest limits
 

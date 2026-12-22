@@ -108,6 +108,13 @@
         <button id="share-btn" title="Share this character">↗ Share</button>
       </div>
     </main>
+    <div id="gnm-live-ui" hidden>
+      <header class="gnm-live-header" aria-label="Go Live presentation controls">
+        <div class="gnm-live-brand"><span class="gnm-live-dot"></span><span class="gnm-live-word">GO LIVE</span><span class="gnm-live-state" id="gnm-live-state">CAMERA LIVE</span></div>
+        <nav class="gnm-live-views" id="gnm-live-views" aria-label="Camera views — press a number key"></nav>
+        <button id="gnm-live-exit" class="gnm-live-exit" type="button" aria-label="Exit Go Live (Escape)" title="Leave Go Live mode (Esc)"><kbd>Esc</kbd><span>Exit live</span></button>
+      </header>
+    </div>
     <script type="module" src="/src/app/main.ts"></script>
   </body>
 </html>
