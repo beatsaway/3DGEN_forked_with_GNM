@@ -157,6 +157,19 @@ export function gnmFaceWeights(phi: ArrayLike<number>, names: readonly string[],
   // MakeHuman also has cheek / brow-down targets; GNM's 21-D browser mapping does not
   // recover those from phi, so leave them at zero rather than inventing motion.
 
+  // Protective limits for the generated MakeHuman mouth: its jaw-open, upper-lip
+  // and mouth-stretch targets are not independent at full strength. Beyond these
+  // limits the mouth corners pull apart and expose a dark slit of the mouth interior.
+  // These caps only apply to automatic GNM output; Detailed's raw face sliders still
+  // expose the underlying blendshapes at their original ranges.
+  const stress = Math.max(
+    w.mouthSmile ?? 0, w.mouthStretch ?? 0, w.mouthPucker ?? 0, w.mouthPress ?? 0, w.mouthFrown ?? 0, w.mouthFunnel ?? 0,
+    (w.eyeSquintLeft ?? 0) / 1.5, (w.eyeSquintRight ?? 0) / 1.5,
+  );
+  if (w.jawOpen !== undefined) w.jawOpen = Math.min(w.jawOpen, stress > 0.2 ? 0.65 : 0.86);
+  if (w.mouthUpperUp !== undefined) w.mouthUpperUp = Math.min(w.mouthUpperUp, 0.24);
+  if (w.mouthStretch !== undefined) w.mouthStretch = Math.min(w.mouthStretch, 0.4);
+
   const out = new Float32Array(names.length);
   for (let i = 0; i < names.length; i++) {
     const value = w[names[i]];

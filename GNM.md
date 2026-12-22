@@ -39,6 +39,7 @@ As soon as the webcam starts, the editor chrome is hidden: the left builder pane
 
 - The header shows **GO LIVE** with a live face-lock indicator (`SEARCHING` / `FACE LOCKED`) on the left.
 - Its ten buttons can be clicked or selected with the number keys **1 2 3 4 5 6 7 8 9 0**.
+- Click **Hide bar** at the right end (or the chevron on narrower screens) to collapse the header into a small **GO LIVE · Show bar** pill. Click **Show bar** or anywhere on the collapsed pill to expand it again; the view keys and **Esc** keep working while collapsed.
 - **Esc** or the **Esc · Exit live** button leaves live mode and releases the camera.
 
 | Key | View | Streamer-style framing |
@@ -58,6 +59,10 @@ Every view is anchored to the animated eye midpoint, so close-ups follow the fac
 
 **About the moving bar in the normal editor:** the thin bar inside the animation bar is *animation-clip playback progress*, not a download. The default `Idle` clip loops, so the bar fills and resets repeatedly. The actual loading indicator is the blue shimmer at the very top of the page and only appears during character regeneration. Both bars are hidden in clean Go Live mode.
 
+### Mouth-corner safety
+
+At maximum input, the generated MakeHuman-style face can pull its mouth corners beyond the mesh's mouth-corner topology when `jawOpen` is combined with a strong upper-lip raise, smile, pucker or cheek squint. That shows as a thin dark shape at the corner of the mouth — it is the dark mouth interior showing through the stretched corner, not a tracking failure or a missing image. The automatic GNM mapping now keeps those shapes inside tested limits: `jawOpen` up to **0.86** for a plain wide opening, falling to **0.65** when a smile/squint or another mouth shape is active; `mouthUpperUp` is capped at **0.24** and `mouthStretch` at **0.40**. The raw Detailed face sliders still expose the original blendshape ranges, so deliberately combining every slider at maximum can still reproduce the mesh limit.
+
 ## Data path
 
 ```text
@@ -71,7 +76,7 @@ prompt / demo / preset ARKit-style scores
           ▼
   decodeSemantic() — ridge-regularised left inverse of the semantic table
           ▼
-  gnmFaceWeights() — artistic gains into the character's face.names (MakeHuman-style)
+  gnmFaceWeights() — artistic gains into the character's face.names (MakeHuman-style), with mouth-safety caps
           ▼
   Viewer.setFaceOverride(weights, headPose) — applied after Ara's clip mixer
           ▼
@@ -115,10 +120,12 @@ npx vite build               # production bundle
 - **Stop** set Viewer's face override back to null and returned control to Ara;
 - **Demo loop** produced active face targets, head sway and GNM head RMS displacement;
 - The toolbar **Go Live** button started live inference in Chrome's built-in fake webcam test: MediaPipe loaded its local WASM/model (GPU backend) and video capture was live. The app then entered clean presentation mode: the body had `gnm-live-mode`, the viewport filled the window, the editor panel, animation bar, HUD, export controls, GNM panel and Ask Ara all reported `display:none`, and the new header showed 10 view buttons. Keys 1–9 and 0 produced 10 distinct camera positions (checked via real keyboard events); view 1 (Just Chatting) was active by default. **Esc** stopped the webcam, restored the editor UI and exact pre-live camera, and returned the button to **Go Live**. The fake test pattern contains no face, so it validates startup/inference plumbing, clean mode and view controls, not face-lock accuracy on a real person.
+- The Go Live header collapsed from 1320 px to a 169 px **GO LIVE · Show bar** pill, hid its view/exit controls, still accepted number-key views, and expanded back to the full bar on the second click. The collapsed screenshot is in `tests/artifacts/gnm-go-live-collapsed.png`.
+- The browser check injected a full `jawOpen: 1` frame and a wide-open smile frame. The character's final weights were **jaw 0.86 / upper lip 0.24** and **jaw 0.65**, respectively, and the Viewer received the safe values. Side-by-side manual screenshots after the fix show the mouth corners intact.
 - Quick build's **Surprise me includes** checkboxes showed all eight groups and defaulted to Body, Heritage, Outfit, Colours, Hair & face and Extras. With deterministic randomness, a default click changed the face shape and the extras; unticking Hair & face and Extras kept those fields unchanged on the next click while Body still randomised; unticking every group disabled Surprise me; **Defaults** restored the six defaults and saved the preference. The extras screenshot is in `tests/artifacts/gnm-surprise-settings.png`.
 - No application errors were reported in the browser console (the TensorFlow Lite informational XNNPACK line is ignored by the check).
 
-The pure mapping tests cover 25 assertions: rest is zero; smile drives mouthSmile + light squint without opening the jaw; surprise opens jaw/widens eyes/raises brows; pucker/frown/winks drive the expected shapes; mirror swaps sides; semantic decode recovers planted activities; head-matrix Euler extraction works.
+The pure mapping tests cover 31 assertions: rest is zero; smile drives mouthSmile + light squint without opening the jaw; surprise opens jaw/widens eyes/raises brows; pucker/frown/winks drive the expected shapes; mirror swaps sides; semantic decode recovers planted activities; head-matrix Euler extraction works; the mouth-safety limits hold for wide jaw opening, open smiles, sideways stretch and squint combinations.
 
 `npm run typecheck` (TypeScript plus the core-layer check), `npm run test:gnm`, and `npx vite build` all pass. This fork also fixes two Windows path-separator bugs in upstream tooling: `scripts/build-assets.ts` now normalises MakeHuman target keys to `/`, and `scripts/layers-check.ts` checks the core directory with the platform separator. The `public/assets` in this folder came from the upstream project's prebuilt web distribution; `public/gnm`, `public/mediapipe`, `public/models` are the files added by this work.
 

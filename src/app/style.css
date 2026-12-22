@@ -651,6 +651,18 @@ main.dropping::after { content: 'Drop a character model (GLB, glTF, VRM or FBX),
 .gnm-live-view:hover { color: #fff; background: rgba(255, 255, 255, .065); }
 .gnm-live-view.is-active { color: #fff; border-color: rgba(255, 190, 125, .5); background: rgba(255, 170, 88, .14); }
 .gnm-live-view.is-active b { background: #ffb56f; color: #24140e; }
+.gnm-live-collapse {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 7px;
+  border: 1px solid transparent; background: transparent; color: #aeb7ba; font-size: 10.5px; white-space: nowrap; cursor: pointer;
+}
+.gnm-live-collapse:hover { color: #fff; border-color: rgba(255, 255, 255, .15); background: rgba(255, 255, 255, .055); }
+.gnm-live-chevron { display: inline-block; font-size: 10px; line-height: 1; transition: transform .18s ease; }
+.gnm-live-header.is-collapsed { width: auto; gap: 7px; padding: 5px 8px 5px 11px; border-radius: 999px; }
+.gnm-live-header.is-collapsed .gnm-live-views,
+.gnm-live-header.is-collapsed .gnm-live-state,
+.gnm-live-header.is-collapsed .gnm-live-exit { display: none; }
+.gnm-live-header.is-collapsed .gnm-live-chevron { transform: rotate(180deg); }
+.gnm-live-header button:focus-visible { outline: 2px solid #ffb56f; outline-offset: 2px; }
 .gnm-live-exit {
   flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, .15); background: rgba(255, 255, 255, .055); color: #dfe4e6; font-size: 11px; white-space: nowrap; cursor: pointer;
@@ -667,6 +679,7 @@ body.gnm-live-mode > main > #viewport { width: 100%; height: 100%; cursor: defau
   .gnm-live-view span { display: none; }
   .gnm-live-state { display: none; }
   .gnm-live-views { justify-content: flex-start; }
+  .gnm-live-collapse-label { display: none; }
   .gnm-live-exit span { display: none; }
 }
 @media (max-width: 520px) {
@@ -676,5 +689,6 @@ body.gnm-live-mode > main > #viewport { width: 100%; height: 100%; cursor: defau
   .gnm-live-brand .gnm-live-dot { width: 6px; height: 6px; box-shadow: 0 0 0 3px rgba(255, 118, 103, .15); }
   .gnm-live-view { padding: 3px 3px; }
   .gnm-live-view b { min-width: 19px; padding: 3px 4px; }
+  .gnm-live-collapse { padding: 4px 6px; }
   .gnm-live-exit { padding: 4px 6px; }
 }

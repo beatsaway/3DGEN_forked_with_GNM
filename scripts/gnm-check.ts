@@ -53,6 +53,23 @@ const wOf = (id: string) => {
   ok(subset.length === 3 && subset[1] === s.w[names.indexOf('mouthSmile')] && subset[2] === 0, 'output follows the character face.names order and ignores unknown names');
 }
 {
+  const fromShapes = (bs: Record<string, number>) => {
+    const phi = gnmExpression(bs, false, 1.15);
+    return gnmFaceWeights(phi, names, decodeSemantic(phi));
+  };
+  const at = (w: Float32Array, name: string) => w[names.indexOf(name)];
+  const open = fromShapes({ jawOpen: 1 });
+  ok(at(open, 'jawOpen') > 0.5 && at(open, 'jawOpen') <= 0.86 + 1e-6, 'very wide jaw opening is capped safely');
+  ok(at(open, 'mouthUpperUp') > 0.1 && at(open, 'mouthUpperUp') <= 0.24 + 1e-6, 'the upper lip is capped with the jaw so the mouth corners do not tear');
+  const smilingOpen = fromShapes({ jawOpen: 1, mouthSmileLeft: 0.9, mouthSmileRight: 0.9 });
+  ok(at(smilingOpen, 'mouthSmile') > 0.3 && at(smilingOpen, 'jawOpen') <= 0.65 + 1e-6, 'an open-mouth smile uses the lower safe jaw limit');
+  const stretched = fromShapes({ jawOpen: 1, mouthLeft: 1, mouthRight: 1 });
+  ok(at(stretched, 'mouthStretch') > 0.05 && at(stretched, 'mouthStretch') <= 0.4 + 1e-6, 'sideways mouth stretch is capped');
+  ok(at(stretched, 'jawOpen') <= 0.65 + 1e-6, 'jaw opening is reduced when the mouth corners are pulled sideways');
+  const squintingOpen = fromShapes({ jawOpen: 1, eyeSquintLeft: 1, eyeSquintRight: 1 });
+  ok(at(squintingOpen, 'jawOpen') <= 0.65 + 1e-6, 'squinting while open also uses the lower safe jaw limit');
+}
+{
   const acts = new Float32Array(12); acts[CLASS_INDEX.HAPPY] = 0.8; acts[CLASS_INDEX.EYE_SURPRISE] = 0.6; acts[CLASS_INDEX.WINK_LEFT] = 0.45;
   const phi = new Float32Array(21);
   for (let k = 0; k < 12; k++) for (let i = 0; i < 21; i++) phi[i] += acts[k] * SEMANTIC[k].coeffs[i];

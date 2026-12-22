@@ -84,6 +84,22 @@ try {
   console.log('Synthetic tracker frame:', JSON.stringify(inj));
   assert.equal(inj.source, 'manual'); assert.ok(inj.active >= 4 && inj.pose.yaw > 20, 'GNM morphs and head yaw follow the synthetic frame');
   assert.ok(inj.rms > 0.5, 'the actual GNM mesh was evaluated');
+
+  // Extreme open-mouth retargeting stays inside the safe range for the generated
+  // MakeHuman mouth, so the corners cannot tear open into a black slit.
+  await c.eval("__gnmMocap.inject({jawOpen:1}, null, true); true");
+  await c.waitFor("(()=>{const g=__gnmMocap,n=g.faceNames,j=g.weights[n.indexOf('jawOpen')];return j>.7 && ara.viewer.mesh.morphTargetInfluences[n.indexOf('jawOpen')]>.7;})()", 5000);
+  const mouthWide = JSON.parse(await c.eval("JSON.stringify((()=>{const g=__gnmMocap,n=g.faceNames,at=x=>+g.weights[n.indexOf(x)].toFixed(3);return {jaw:at('jawOpen'),upper:at('mouthUpperUp'),inf:+ara.viewer.mesh.morphTargetInfluences[n.indexOf('jawOpen')].toFixed(3)};})())"));
+  console.log('Wide jaw safety:', JSON.stringify(mouthWide));
+  assert.ok(mouthWide.jaw > 0.7 && mouthWide.jaw <= 0.861, 'a fully open jaw is capped at the safe limit');
+  assert.ok(mouthWide.upper > 0.1 && mouthWide.upper <= 0.241, 'the upper lip contribution is capped with it');
+  assert.ok(mouthWide.inf <= 0.861, 'the Viewer receives the safe jaw weight');
+  await c.eval("__gnmMocap.inject({jawOpen:1,mouthSmileLeft:.9,mouthSmileRight:.9}, null, true); true");
+  await c.waitFor("__gnmMocap.weights[__gnmMocap.faceNames.indexOf('mouthSmile')]>.25", 5000);
+  const mouthSmile = JSON.parse(await c.eval("JSON.stringify((()=>{const g=__gnmMocap,n=g.faceNames,at=x=>+g.weights[n.indexOf(x)].toFixed(3);return {jaw:at('jawOpen'),smile:at('mouthSmile')};})())"));
+  console.log('Open smile safety:', JSON.stringify(mouthSmile));
+  assert.ok(mouthSmile.smile > 0.25 && mouthSmile.jaw <= 0.651, 'a smile while the mouth is open lowers the jaw limit to protect the corners');
+
   await c.eval("__gnmMocap.stop(); true"); await sleep(450);
   const stopped = JSON.parse(await c.eval("JSON.stringify({source:__gnmMocap.source,overrideNull:ara.viewer.faceOverride===null,active:__gnmMocap.activeTargets})"));
   console.log('Stopped:', JSON.stringify(stopped));
@@ -120,6 +136,22 @@ try {
     await c.send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, ...(text ? { text } : {}) });
     await c.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });
   };
+
+  const expandedWidth = await c.eval("Math.round(document.querySelector('.gnm-live-header').getBoundingClientRect().width)");
+  await c.eval("document.getElementById('gnm-live-collapse').click(); true"); await sleep(250);
+  const collapsed = JSON.parse(await c.eval("JSON.stringify({collapsed:document.querySelector('.gnm-live-header').classList.contains('is-collapsed'),expanded:document.getElementById('gnm-live-collapse').getAttribute('aria-expanded'),label:document.querySelector('.gnm-live-collapse-label').textContent,views:getComputedStyle(document.getElementById('gnm-live-views')).display,exit:getComputedStyle(document.getElementById('gnm-live-exit')).display,width:Math.round(document.querySelector('.gnm-live-header').getBoundingClientRect().width),live:getComputedStyle(document.getElementById('gnm-live-ui')).display})"));
+  console.log('Collapsed Go Live bar:', JSON.stringify({ expandedWidth, ...collapsed }));
+  assert.equal(collapsed.collapsed, true, 'the Go Live bar collapses to a compact pill');
+  assert.equal(collapsed.expanded, 'false'); assert.equal(collapsed.label, 'Show bar');
+  assert.equal(collapsed.views, 'none'); assert.equal(collapsed.exit, 'none'); assert.notEqual(collapsed.live, 'none');
+  assert.ok(collapsed.width < expandedWidth - 100, 'the bar noticeably shrinks when collapsed');
+  await c.shot(path.join(root, 'tests/artifacts/gnm-go-live-collapsed.png'));
+  await pressKey('4', 'Digit4', 52, '4'); await sleep(160);
+  assert.equal(await c.eval("__gnmMocap.liveView"), '4', 'number-key views keep working while the bar is collapsed');
+  await c.eval("document.getElementById('gnm-live-collapse').click(); true"); await sleep(250);
+  const reopened = JSON.parse(await c.eval("JSON.stringify({collapsed:document.querySelector('.gnm-live-header').classList.contains('is-collapsed'),expanded:document.getElementById('gnm-live-collapse').getAttribute('aria-expanded'),label:document.querySelector('.gnm-live-collapse-label').textContent,views:getComputedStyle(document.getElementById('gnm-live-views')).display,active:document.querySelector('.gnm-live-view.is-active')?.dataset.view})"));
+  assert.deepEqual(reopened, { collapsed: false, expanded: 'true', label: 'Hide bar', views: 'flex', active: '4' }, 'clicking again restores the full bar and keeps the selected view');
+
   const positions = [];
   for (const [i, key] of [...'1234567890'].entries()) {
     await pressKey(key, `Digit${key}`, 48 + i, key); await sleep(130);

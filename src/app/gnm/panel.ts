@@ -47,7 +47,10 @@ export function gnmMocapPanel(ctx: Ctx): void {
   const cameraBtn = $id<HTMLButtonElement>('gnm-camera');
   const goLiveBtn = $id<HTMLButtonElement>('gnm-go-live');
   const liveUi = $id('gnm-live-ui');
+  const liveHeader = liveUi.querySelector<HTMLElement>('.gnm-live-header')!;
   const liveViewsEl = $id('gnm-live-views');
+  const liveCollapseBtn = $id<HTMLButtonElement>('gnm-live-collapse');
+  const liveCollapseLabel = liveCollapseBtn.querySelector<HTMLElement>('.gnm-live-collapse-label');
   const liveExitBtn = $id<HTMLButtonElement>('gnm-live-exit');
   const liveStateEl = $id('gnm-live-state');
   const gainInput = $id<HTMLInputElement>('gnm-gain');
@@ -58,6 +61,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
   let tracker: FaceMocap | undefined;
   let isOpen = false;
   let presentation = false;
+  let liveBarCollapsed = false;
   let liveView = DEFAULT_LIVE_VIEW;
   let source: Source = 'idle';
   let presetWeights: ShapeWeights = {};
@@ -133,12 +137,21 @@ export function gnmMocapPanel(ctx: Ctx): void {
     }
     if (presentation) ctx.viewer.setLiveCamera(key);
   }
+  function setLiveBarCollapsed(collapsed: boolean) {
+    liveBarCollapsed = collapsed;
+    liveHeader.classList.toggle('is-collapsed', collapsed);
+    liveCollapseBtn.setAttribute('aria-expanded', String(!collapsed));
+    liveCollapseBtn.setAttribute('aria-label', collapsed ? 'Expand Go Live controls' : 'Collapse Go Live controls');
+    liveCollapseBtn.title = collapsed ? 'Expand the Go Live bar' : 'Collapse the Go Live bar';
+    if (liveCollapseLabel) liveCollapseLabel.textContent = collapsed ? 'Show bar' : 'Hide bar';
+  }
   function enterPresentation() {
     if (presentation) return;
     presentation = true;
     document.body.classList.add('gnm-live-mode');
     liveUi.hidden = false;
     liveStateEl.textContent = 'CAMERA LIVE';
+    setLiveBarCollapsed(false);
     setLiveView(liveView);
   }
   function exitPresentation() {
@@ -146,6 +159,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
     presentation = false;
     document.body.classList.remove('gnm-live-mode');
     liveUi.hidden = true;
+    setLiveBarCollapsed(false);
     ctx.viewer.setLiveCamera(null);
   }
   function getFaceNames(): string[] {
@@ -314,6 +328,11 @@ export function gnmMocapPanel(ctx: Ctx): void {
     void startCamera().finally(() => { goLiveBtn.disabled = false; });
   });
   liveExitBtn.addEventListener('click', () => setOpen(false));
+  liveCollapseBtn.addEventListener('click', () => setLiveBarCollapsed(!liveBarCollapsed));
+  liveHeader.addEventListener('click', (e) => {
+    // When the bar is collapsed, its remaining pill is one big expand target.
+    if (liveBarCollapsed && !(e.target as HTMLElement).closest('button')) setLiveBarCollapsed(false);
+  });
   $id('gnm-demo').addEventListener('click', () => void startDemo());
   $id('gnm-stop').addEventListener('click', () => { stopAll(); setBase('Ready. Press Go Live for webcam mocap, or try a performance below.'); });
   mirrorInput.addEventListener('change', () => { mirror = mirrorInput.checked; panel.classList.toggle('gnm-mirror', mirror); });
