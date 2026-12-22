@@ -41,20 +41,20 @@ As soon as the webcam starts, the editor chrome is hidden: the left builder pane
 - Its ten buttons can be clicked or selected with the number keys **1 2 3 4 5 6 7 8 9 0**.
 - **Esc** or the **Esc · Exit live** button leaves live mode and releases the camera.
 
-| Key | View | What it frames |
+| Key | View | Streamer-style framing |
 |---:|---|---|
-| 1 | Face | Full-face macro close-up |
-| 2 | Eyes | Eyes and brows macro |
-| 3 | Smile | Mouth, nose and cheeks close-up |
-| 4 | 3/4 face | Flattering three-quarter face close-up |
-| 5 | Portrait | Head and shoulders (default) |
-| 6 | Beauty | Slightly elevated three-quarter portrait |
-| 7 | Profile | Side head profile |
-| 8 | Bust | Head and upper chest |
-| 9 | Full body | Full-body shot |
-| 0 | Wide | Wide shot with floor and surrounding space |
+| 1 | Chatting | **Just Chatting** — classic monitor-top facecam, straight-on with head, shoulders and upper chest (default) |
+| 2 | Ring light | Elevated three-quarter beauty portrait with soft ring-light energy |
+| 3 | Reaction | Tight reaction-cam close-up, slightly off-axis |
+| 4 | Hot mic | Leaning-in podcast close-up from a slightly low three-quarter angle |
+| 5 | Podcast | Three-quarter side bust for interview / podcast vibes |
+| 6 | Cozy | Relaxed late-night stream portrait from the other side, slightly elevated |
+| 7 | Gamer | Low gamer-cam angle, as if the webcam sits below the monitor and you are looking down at chat |
+| 8 | Side cam | Steep second-camera three-quarter close-up |
+| 9 | IRL | Full-body standing streamer shot with floor |
+| 0 | Room | Wide creator-room shot with negative space for overlays |
 
-Every view is anchored to the animated eye midpoint, so close-ups follow the face and head as you perform. The camera pulls back automatically when the window is narrow, and restores your previous editor camera/controls exactly when you leave. Mouse orbit is disabled in clean mode so the numbered shots stay deterministic. On a touch device, tap the numbered header buttons; the header's exit button replaces Esc.
+Every view is anchored to the animated eye midpoint, so close-ups follow the face and head as you perform. The camera pulls back automatically when the window is narrow, and restores your previous editor camera/controls exactly when you leave. Mouse orbit is disabled in clean mode so the numbered shots stay deterministic. **Chatting** is the default because it is the closest to a standard Twitch facecam framing; the zoomed-in Reaction/Hot mic, high Ring light and low Gamer views give you the usual creator-cam variations. On a touch device, tap the numbered header buttons; the header's exit button replaces Esc.
 
 **About the moving bar in the normal editor:** the thin bar inside the animation bar is *animation-clip playback progress*, not a download. The default `Idle` clip loops, so the bar fills and resets repeatedly. The actual loading indicator is the blue shimmer at the very top of the page and only appears during character regeneration. Both bars are hidden in clean Go Live mode.
 
@@ -114,7 +114,7 @@ npx vite build               # production bundle
 - a synthetic tracker frame (ARKit scores + yaw matrix) produced active GNM face targets, the actual GNM head evaluated (RMS > 0), and the character's head rotated by about 25–28°;
 - **Stop** set Viewer's face override back to null and returned control to Ara;
 - **Demo loop** produced active face targets, head sway and GNM head RMS displacement;
-- The toolbar **Go Live** button started live inference in Chrome's built-in fake webcam test: MediaPipe loaded its local WASM/model (GPU backend) and video capture was live. The app then entered clean presentation mode: the body had `gnm-live-mode`, the viewport filled the window, the editor panel, animation bar, HUD, export controls, GNM panel and Ask Ara all reported `display:none`, and the new header showed 10 view buttons. Keys 1–9 and 0 produced 10 distinct camera positions (checked via real keyboard events); view 5 was active by default. **Esc** stopped the webcam, restored the editor UI and exact pre-live camera, and returned the button to **Go Live**. The fake test pattern contains no face, so it validates startup/inference plumbing, clean mode and view controls, not face-lock accuracy on a real person.
+- The toolbar **Go Live** button started live inference in Chrome's built-in fake webcam test: MediaPipe loaded its local WASM/model (GPU backend) and video capture was live. The app then entered clean presentation mode: the body had `gnm-live-mode`, the viewport filled the window, the editor panel, animation bar, HUD, export controls, GNM panel and Ask Ara all reported `display:none`, and the new header showed 10 view buttons. Keys 1–9 and 0 produced 10 distinct camera positions (checked via real keyboard events); view 1 (Just Chatting) was active by default. **Esc** stopped the webcam, restored the editor UI and exact pre-live camera, and returned the button to **Go Live**. The fake test pattern contains no face, so it validates startup/inference plumbing, clean mode and view controls, not face-lock accuracy on a real person.
 - No application errors were reported in the browser console (the TensorFlow Lite informational XNNPACK line is ignored by the check).
 
 The pure mapping tests cover 25 assertions: rest is zero; smile drives mouthSmile + light squint without opening the jaw; surprise opens jaw/widens eyes/raises brows; pucker/frown/winks drive the expected shapes; mirror swaps sides; semantic decode recovers planted activities; head-matrix Euler extraction works.

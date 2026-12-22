@@ -24,23 +24,26 @@ export interface LiveCameraView {
 }
 
 /**
- * Go Live presentation camera views. Keys 1-9 and 0 select them in the live
- * header. Every view is anchored to the animated eye midpoint, so the framing
- * follows facial mocap and head rotation; the offsets are scaled to character height.
+ * Go Live presentation camera views, styled after the facecams creators use
+ * while streaming: Just Chatting, ring-light, reaction cam, hot-mic low angle,
+ * podcast side, cozy, side cam, gamer cam, IRL and room wide. Keys 1-9 and 0
+ * select them in the live header. Every view is anchored to the animated eye
+ * midpoint, so the framing follows facial mocap and head rotation; offsets
+ * are scaled to character height.
  */
 export const LIVE_CAMERA_VIEWS: readonly LiveCameraView[] = [
-  { key: '1', label: 'Face', title: 'Full-face macro close-up', fov: 28, target: [0, -0.032, 0], offset: [0.012, 0.008, 0.52], minWidth: 0.24 },
-  { key: '2', label: 'Eyes', title: 'Eyes and brows macro', fov: 28, target: [0, 0.004, 0.012], offset: [0, 0.008, 0.29], minWidth: 0.17 },
-  { key: '3', label: 'Smile', title: 'Mouth and cheeks close-up', fov: 28, target: [0, -0.082, 0.012], offset: [0.008, 0.01, 0.39], minWidth: 0.20 },
-  { key: '4', label: '3/4 face', title: 'Three-quarter face close-up', fov: 30, target: [0, -0.035, 0], offset: [0.43, 0.055, 0.63], minWidth: 0.28 },
-  { key: '5', label: 'Portrait', title: 'Head and shoulders portrait', fov: 30, target: [0, -0.058, 0], offset: [0.12, 0.02, 0.95], minWidth: 0.38 },
-  { key: '6', label: 'Beauty', title: 'Elevated three-quarter portrait', fov: 28, target: [0, -0.05, 0], offset: [-0.36, 0.16, 0.9], minWidth: 0.38 },
-  { key: '7', label: 'Profile', title: 'Side head profile', fov: 28, target: [0, -0.035, 0], offset: [0.70, 0.025, 0.08], minWidth: 0.32 },
-  { key: '8', label: 'Bust', title: 'Head and upper chest', fov: 30, target: [0, -0.24, 0], offset: [0.16, 0.035, 1.45], minWidth: 0.64 },
-  { key: '9', label: 'Full body', title: 'Full-body view', fov: 30, target: [0, -0.79, 0], offset: [1.58, 0.17, 4.78], minWidth: 0.82 },
-  { key: '0', label: 'Wide', title: 'Wide scene with floor and space', fov: 30, target: [0, -0.75, 0], offset: [2.35, 0.8, 5.9], minWidth: 0.82 },
+  { key: '1', label: 'Chatting', title: 'Just Chatting — classic monitor-top facecam', fov: 30, target: [0, -0.075, 0], offset: [0.075, 0.075, 1.15], minWidth: 0.42 },
+  { key: '2', label: 'Ring light', title: 'Ring-light beauty portrait — elevated three-quarter', fov: 28, target: [0, -0.05, 0], offset: [-0.33, 0.135, 0.82], minWidth: 0.38 },
+  { key: '3', label: 'Reaction', title: 'Reaction cam — tight, slightly off-axis close-up', fov: 28, target: [0, -0.028, 0.012], offset: [0.16, 0.04, 0.68], minWidth: 0.25 },
+  { key: '4', label: 'Hot mic', title: 'Hot-mic lean-in — intimate low three-quarter close-up', fov: 28, target: [0, -0.032, 0.006], offset: [0.25, -0.075, 0.58], minWidth: 0.22 },
+  { key: '5', label: 'Podcast', title: 'Podcast camera — three-quarter side bust', fov: 30, target: [0, -0.12, 0], offset: [0.62, 0.02, 0.98], minWidth: 0.45 },
+  { key: '6', label: 'Cozy', title: 'Cozy late-night stream — relaxed side close portrait', fov: 30, target: [0, -0.095, 0], offset: [-0.43, 0.07, 0.90], minWidth: 0.42 },
+  { key: '7', label: 'Gamer', title: 'Gamer cam — low angle, looking down toward the monitor', fov: 30, target: [0, -0.02, 0], offset: [0.06, -0.12, 0.74], minWidth: 0.26 },
+  { key: '8', label: 'Side cam', title: 'Second side cam — steep three-quarter close-up', fov: 28, target: [0, -0.04, 0], offset: [0.76, 0.03, 0.35], minWidth: 0.32 },
+  { key: '9', label: 'IRL', title: 'IRL stream — full-body standing shot', fov: 30, target: [0, -0.76, 0], offset: [0.85, 0.55, 4.65], minWidth: 0.82 },
+  { key: '0', label: 'Room', title: 'Room wide — full scene with space for overlays', fov: 30, target: [0, -0.75, 0], offset: [2.35, 0.8, 5.9], minWidth: 0.82 },
 ];
-export const DEFAULT_LIVE_VIEW = '5';
+export const DEFAULT_LIVE_VIEW = '1';
 
 /** three.js viewport that displays a generated Character. */
 export class Viewer {

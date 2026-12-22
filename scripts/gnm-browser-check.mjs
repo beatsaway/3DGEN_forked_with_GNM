@@ -109,10 +109,10 @@ try {
   assert.equal(clean.body, true, 'Go Live adds the clean presentation body mode');
   assert.notEqual(clean.liveDisplay, 'none', 'the new Go Live header is visible');
   assert.equal(clean.views, 10, 'view header has keys 1–9 and 0');
-  assert.equal(clean.active, '5', 'Go Live opens on the flattering Portrait view');
+  assert.equal(clean.active, '1', 'Go Live opens on the Just Chatting facecam view');
   assert.ok(clean.hidden.every(Boolean), 'editor panel, animation bar, progress bar, HUD, export and Ask Ara are all hidden');
   assert.deepEqual(clean.rect, [0, 0, clean.win[0], clean.win[1]], 'viewport fills the window in Go Live');
-  assert.equal(clean.controls, false); assert.equal(clean.viewerLive, '5');
+  assert.equal(clean.controls, false); assert.equal(clean.viewerLive, '1');
 
   const pressKey = async (key, code, vk, text) => {
     await c.send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, ...(text ? { text } : {}) });
@@ -127,7 +127,7 @@ try {
   }
   console.log('View keys:', positions.join(' | '));
   assert.equal(new Set(positions).size, 10, 'keys 1–9 and 0 each select a distinct camera position');
-  await pressKey('5', 'Digit5', 53, '5'); await sleep(250);
+  await pressKey('1', 'Digit1', 49, '1'); await sleep(250);
   await c.shot(path.join(root, 'tests/artifacts/gnm-go-live.png'));
   console.log('Screenshot: tests/artifacts/gnm-go-live.png');
   assert.equal(await c.eval("__gnmMocap.tracker.running === true && __gnmMocap.source === 'camera'"), true, 'the webcam stays live while switching camera views');
