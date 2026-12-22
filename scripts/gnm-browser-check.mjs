@@ -68,7 +68,9 @@ try {
 
   await c.eval("__gnmMocap.setOpen(true); true"); await c.waitFor('window.__gnmMocap.engine', 35000);
   await c.eval("document.getElementById('face').click(); true"); await sleep(400);
-  await c.eval("__gnmMocap.startPreset('wink-l'); true"); await c.waitFor("__gnmMocap.source==='preset'", 5000); await sleep(700);
+  await c.eval("__gnmMocap.startPreset('wink-l'); true"); await c.waitFor("__gnmMocap.source==='preset'", 5000);
+  // Give the Viewer a frame to receive the first preset weights; the exact timing varies with headless GPU speed.
+  await c.waitFor("(()=>{const g=__gnmMocap,n=g.faceNames,i=n.indexOf('eyeBlinkLeft');return g.weights[i]>.8 && ara.viewer.mesh.morphTargetInfluences[i]>.8;})()", 8000);
   const wink = JSON.parse(await c.eval("JSON.stringify((()=>{const g=__gnmMocap,n=g.faceNames,i=x=>n.indexOf(x),inf=ara.viewer.mesh.morphTargetInfluences;return {left:g.weights[i('eyeBlinkLeft')],right:g.weights[i('eyeBlinkRight')],infLeft:inf[i('eyeBlinkLeft')],infRight:inf[i('eyeBlinkRight')],active:g.activeTargets,override:!!ara.viewer.faceOverride};})())"));
   console.log('GNM left wink:', JSON.stringify(wink));
   assert.ok(wink.left > 0.8 && wink.right < 0.05, 'preset left wink uses the character\'s left eyelid');
@@ -143,6 +145,60 @@ try {
   await sleep(300);
   assert.equal(await c.eval("__gnmMocap.tracker.running"), false, 'Stop releases the webcam');
   assert.equal(await c.eval("ara.viewer.faceOverride === null"), true, 'Stop returns face control to Ara');
+
+  // Surprise me is configurable, and its default includes a new face plus extras.
+  if (await c.eval("document.getElementById('face').checked")) {
+    await c.eval("document.getElementById('face').click(); true"); await sleep(500);
+  }
+  if (await c.eval("document.body.dataset.mode !== 'quick'")) {
+    await c.eval("document.querySelector('.mode-switch button').click(); true"); await sleep(600);
+  }
+  await c.waitFor("document.querySelectorAll('.qb-scope-list input').length===8", 5000);
+  const scopeState = async () => JSON.parse(await c.eval("JSON.stringify([...document.querySelectorAll('.qb-scope-list input')].map(e=>({id:e.dataset.scope,checked:e.checked})))"));
+  const scopeLabels = JSON.parse(await c.eval("JSON.stringify([...document.querySelectorAll('.qb-scope-chip span')].map(e=>e.textContent))"));
+  const scopeRows = await scopeState();
+  const defaultScopes = scopeRows.filter((r) => r.checked).map((r) => r.id);
+  console.log('Surprise settings:', JSON.stringify({ labels: scopeLabels, defaults: defaultScopes, note: await c.eval("document.querySelector('.qb-surprise-note').textContent") }));
+  assert.deepEqual(scopeLabels, ['Body', 'Heritage', 'Outfit', 'Colours', 'Hair & face', 'Extras', 'Vehicle', 'Action'], 'every randomisable group is named in the settings');
+  assert.deepEqual(defaultScopes, ['body', 'heritage', 'outfit', 'colours', 'hairFace', 'extras'], 'defaults include face and extras');
+  assert.match(await c.eval("document.querySelector('.qb-surprise-note').textContent"), /Defaults include a new face and extras/, 'the UI states that face and extras are on by default');
+
+  const readSurprise = async () => JSON.parse(await c.eval("JSON.stringify((()=>{const q=ara.store.params;const gs=['sunglasses','aviators','sunglasses_sleek'];const jw=['watch_gold','watch_silver','gold_necklace','fine_pendant','gold_chains','cuban_chain','pearl_necklace','silver_cross','gold_ring','bangles','wrist_beads','gloves','sport_gloves','keeper_gloves','earpiece'];const hs=['baseball_cap','fedora01','fedora_cocked','cowboy_hat','beret','hard_hat'];return {face:{modifiers:q.modifiers,eyebrows:q.eyebrows,hair:q.hair,hairColor:q.hairColor,hairSides:q.hairSides,hairline:q.hairline,facialHair:q.facialHair,eyes:q.eyes,expression:q.expression,seed:q.seed},extras:{accessories:q.accessories.filter(a=>gs.includes(a)||jw.includes(a)||hs.includes(a)),hat:q.hat,earrings:q.earrings,earringMetal:q.earringMetal,tattoos:q.tattoos,carry:q.carry,weapon:q.weapon},other:{age:q.age,outfit:q.outfit,outfitTint:q.outfitTint,garmentStyles:q.garmentStyles}};})())"));
+  const randomClick = async (value) => {
+    await c.eval(`(()=>{const old=Math.random; Math.random=()=>${value}; document.querySelector('[data-k="act:surprise"]').click(); Math.random=old; return true;})()`);
+  };
+  await c.eval("document.querySelector('[data-k=\"act:restart\"]').click(); true");
+  await c.waitFor("document.getElementById('loading').hidden", 20000); await sleep(3600);
+  const before = await readSurprise();
+  await c.shot(path.join(root, 'tests/artifacts/gnm-surprise-settings.png'));
+  await randomClick(0.999);
+  await c.waitFor(`document.getElementById('loading').hidden && ara.store.params.seed !== ${before.face.seed}`, 30000); await sleep(400);
+  const afterDefault = await readSurprise();
+  assert.notDeepEqual(afterDefault.face.modifiers, before.face.modifiers, 'a default Surprise click generates a new face shape');
+  assert.ok(afterDefault.extras.accessories.length > before.extras.accessories.length || afterDefault.extras.hat !== before.extras.hat || afterDefault.extras.earrings !== before.extras.earrings || afterDefault.extras.carry !== before.extras.carry, 'a default Surprise click randomises extras as well');
+  const surpriseToast = await c.eval("document.querySelector('.qb-toast').textContent");
+  assert.match(surpriseToast, /Hair & face/); assert.match(surpriseToast, /Extras/);
+
+  for (const id of ['extras', 'hairFace']) {
+    await c.eval(`document.querySelector('input[data-k="surprise:${id}"]').click(); true`); await sleep(160);
+  }
+  assert.deepEqual((await scopeState()).filter((r) => r.checked).map((r) => r.id), ['body', 'heritage', 'outfit', 'colours'], 'unticking Extras and Hair & face leaves the other four groups on');
+  await randomClick(0.5);
+  await c.waitFor(`document.getElementById('loading').hidden && Math.abs(ara.store.params.age - ${afterDefault.other.age}) > 1e-6`, 30000); await sleep(400);
+  const afterKeep = await readSurprise();
+  assert.deepEqual(afterKeep.face, afterDefault.face, 'with Hair & face unticked, hair, expression, eyes and face shape stay unchanged');
+  assert.deepEqual(afterKeep.extras, afterDefault.extras, 'with Extras unticked, glasses, jewellery, hat, earrings, tattoos, carry and held item stay unchanged');
+  assert.notEqual(afterKeep.other.age, afterDefault.other.age, 'the ticked Body group still randomises');
+
+  for (const id of ['body', 'heritage', 'outfit', 'colours']) {
+    await c.eval(`document.querySelector('input[data-k="surprise:${id}"]').click(); true`); await sleep(140);
+  }
+  assert.equal((await scopeState()).filter((r) => r.checked).length, 0, 'all groups can be unticked');
+  assert.equal(await c.eval("document.querySelector('[data-k=\"act:surprise\"]').disabled"), true, 'Surprise me is disabled when no group is ticked');
+  await c.eval("document.querySelector('[data-k=\"surprise:defaults\"]').click(); true"); await sleep(250);
+  assert.deepEqual((await scopeState()).filter((r) => r.checked).map((r) => r.id), defaultScopes, 'Defaults restores the full face + extras setup');
+  assert.deepEqual(JSON.parse(await c.eval("localStorage.getItem('3dgen.surpriseScopes.v1')")), defaultScopes, 'the chosen groups are remembered');
+
   const hard = c.logs.filter((l) => (l.type === 'error' || l.type === 'exception') && !/XNNPACK|favicon|GL Driver Message/i.test(l.text));
   assert.deepEqual(hard, [], 'no application errors in browser console');
   console.log('GNM browser integration passed.');

@@ -47,14 +47,44 @@ const ROWS: Record<StepId, string[]> = {
 };
 const READY_SHOWN = 8;
 
+/** Groups that Surprise me can randomise. The default deliberately includes a new face and extras. */
+const SURPRISE_OPTIONS = [
+  { id: 'body', rows: 'body', label: 'Body', hint: 'Age, build and height; gender can change when Outfit is also ticked', defaultOn: true },
+  { id: 'heritage', rows: 'heritage', label: 'Heritage', hint: 'Heritage mix and skin tone', defaultOn: true },
+  { id: 'outfit', rows: 'outfit', label: 'Outfit', hint: 'Clothing style and shoes', defaultOn: true },
+  { id: 'colours', rows: 'colours', label: 'Colours', hint: 'Outfit colours and garment patterns', defaultOn: true },
+  { id: 'hairFace', rows: 'hair', label: 'Hair & face', hint: 'A new face shape, brows, hair, beard, eyes and expression', defaultOn: true },
+  { id: 'extras', rows: 'extras', label: 'Extras', hint: 'Glasses, hat, jewellery, earrings, tattoos, bag and held item; the preview may reset to Idle if the current action no longer fits', defaultOn: true },
+  { id: 'vehicle', rows: 'vehicle', label: 'Vehicle', hint: 'A random vehicle and its style; also switches to its preview clip', defaultOn: false },
+  { id: 'action', rows: 'action', label: 'Action', hint: 'A random animation to play', defaultOn: false },
+] as const;
+type SurpriseScope = (typeof SURPRISE_OPTIONS)[number]['id'];
+const SURPRISE_KEY = '3dgen.surpriseScopes.v1';
+const defaultSurpriseScopes = () => new Set<SurpriseScope>(SURPRISE_OPTIONS.filter((o) => o.defaultOn).map((o) => o.id));
+
 export function quickBuild(ctx: Ctx, hist: History): void {
   const { store, cat } = ctx;
   const root = el('div', { id: 'quick' });
   $('#controls').before(root);
-  /** Rows picked here (Surprise me leaves them alone). */
+  /** Rows picked here: drives the step checkmarks and the gender/heritage helpers. */
   const chosen = new Set<string>();
+  let surpriseScopes = loadSurpriseScopes();
   let clip = 'idle', allReady = false;
   const p = () => store.params;
+
+  function loadSurpriseScopes(): Set<SurpriseScope> {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(SURPRISE_KEY) ?? 'null');
+      if (Array.isArray(saved)) {
+        const valid = new Set<string>(SURPRISE_OPTIONS.map((o) => o.id));
+        return new Set(saved.filter((id): id is SurpriseScope => typeof id === 'string' && valid.has(id)));
+      }
+    } catch { /* a bad preference must not stop Quick build */ }
+    return defaultSurpriseScopes();
+  }
+  function saveSurpriseScopes() {
+    try { localStorage.setItem(SURPRISE_KEY, JSON.stringify([...surpriseScopes])); } catch { /* optional preference */ }
+  }
 
   // --- Mode switch -----------------------------------------------------------------------
   const tabs = new Map<Mode, HTMLButtonElement>();
@@ -384,10 +414,9 @@ export function quickBuild(ctx: Ctx, hist: History): void {
     action: () => clipById.get(clip)?.name ?? 'Bind pose',
   };
 
-  /** The same character with a different face; Surprise me keeps it from then on. */
+  /** The same character with a different face, keeping everything else. */
   function freshFace() {
     const next = newFace(p(), Math.floor(Math.random() * 1e6), cat);
-    chosen.add('face');
     store.set({ seed: next.seed, modifiers: next.modifiers, eyebrows: next.eyebrows });
     store.emit('sync');
     toast('A new face, keeping everything you chose. Undo brings the last one back.');
@@ -395,42 +424,110 @@ export function quickBuild(ctx: Ctx, hist: History): void {
 
   // --- Surprise me, Start over, ready-made characters ----------------------------------------
   const pickOne = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
-  /** Random choices for every row not picked here, valid together (one rebuild). */
+  const surpriseNames = () => SURPRISE_OPTIONS.filter((o) => surpriseScopes.has(o.id)).map((o) => o.label).join(' · ');
+  /** Random choices for the ticked groups only, valid together (one rebuild). */
   function surprise() {
+    const names = surpriseNames();
+    if (!names) return;
+    const on = (scope: SurpriseScope) => surpriseScopes.has(scope);
     let q: HumanParams = { ...p() };
     const set = (patch: Q.Patch) => (q = { ...q, ...patch });
-    const free = (r: string) => !chosen.has(r);
-    if (free('gender')) set(Q.genderPatch(q, pickOne(['man', 'woman'] as const), new Set([...chosen, 'hair'])).patch);
-    const g = Q.genderOf(q);
-    if (free('age')) set({ age: yearsToAge(pickOne([24, 30, 35, 42, 52, 64])) });
-    if (free('build')) { const b = pickOne(Q.BUILDS); set({ muscle: b.muscle, weight: b.weight }); }
-    if (free('height')) set({ height: pickOne(Q.HEIGHTS).height });
-    if (free('heritage')) set(Q.heritagePatch(pickOne(Q.HERITAGES).id, chosen));
-    if (free('style')) {
-      const ok = Q.STYLES.filter((s) => !Q.styleBlocked(s, q, cat));
-      set(Q.applyStyle(q, pickOne(ok)));
+    const extraId = (id: string) => Q.GLASSES.some((g) => g.id === id) || Q.JEWELLERY.some((j) => j.id === id) || Q.HATS.some((h) => h.id === id);
+    const oldExtras = {
+      accessories: q.accessories.filter(extraId), hat: q.hat, earrings: q.earrings, earringMetal: q.earringMetal,
+      tattoos: [...q.tattoos], carry: q.carry, weapon: q.weapon,
+    };
+
+    if (on('body')) {
+      const beforeBody = q;
+      // A gender flip is only safe when Outfit is also included; it can refit
+      // hair and clothes, so preserve hair and facial hair if Hair & face is off.
+      if (on('outfit')) {
+        set(Q.genderPatch(q, pickOne(['man', 'woman'] as const), new Set([...chosen, 'hair'])).patch);
+        if (!on('hairFace')) set({ facialHair: beforeBody.facialHair });
+      }
+      set({ age: yearsToAge(pickOne([24, 30, 35, 42, 52, 64])) });
+      const b = pickOne(Q.BUILDS); set({ muscle: b.muscle, weight: b.weight });
+      set({ height: pickOne(Q.HEIGHTS).height });
     }
-    if (free('colours') && Math.random() < 0.6)
+    const g = Q.genderOf(q);
+    if (on('heritage')) {
+      const oldEyebrows = q.eyebrows;
+      set(Q.heritagePatch(pickOne(Q.HERITAGES).id, new Set([...chosen, 'eyes'])));
+      if (!on('hairFace')) set({ eyebrows: oldEyebrows });
+    }
+    if (on('outfit')) {
+      const ok = Q.STYLES.filter((s) => !Q.styleBlocked(s, q, cat));
+      if (ok.length) set(Q.applyStyle(q, pickOne(ok)));
+      // A style can fill in its own hat/carry/accessories. An unticked Extras
+      // group must keep the extras that were already on the character.
+      if (!on('extras')) {
+        set({ accessories: [...q.accessories.filter((a) => !extraId(a)), ...oldExtras.accessories] });
+        set({ hat: 'none' });
+        if (oldExtras.hat !== 'none') set(Q.applyHat(q, oldExtras.hat));
+        set({ earrings: oldExtras.earrings, earringMetal: oldExtras.earringMetal, tattoos: [...oldExtras.tattoos], carry: oldExtras.carry, weapon: oldExtras.weapon });
+      }
+    }
+    if (on('colours'))
       for (const t of Q.colourTargets(q)) {
         if (!t.key) set({ outfitTint: pickOne(Q.TINTS).swatch! });
         else set({ garmentStyles: { ...q.garmentStyles, [t.key]: { pattern: pickOne(t.patterns), color: pickOne(Q.PALETTE).swatch, color2: pickOne(Q.PALETTE).swatch } } });
       }
-    if (free('hair')) set({ hair: pickOne(Q.SURPRISE_HAIR[g]) });
-    if (free('sides')) set({ hairSides: pickOne(['auto', 'auto', 'taper', 'skin'] as const) });
-    if (free('hairline')) set({ hairline: Math.random() < 0.3 ? 'straight' : 'natural' });
-    if (free('hairColour')) {
+    if (on('hairFace')) {
+      set({ hair: pickOne(Q.SURPRISE_HAIR[g]) });
+      set({ hairSides: pickOne(['auto', 'auto', 'taper', 'skin'] as const) });
+      set({ hairline: Math.random() < 0.3 ? 'straight' : 'natural' });
       const ok = Q.HAIR_COLOURS.filter((c) => !['pink', 'blue', 'purple'].includes(c.id));
       set(Q.applyHairColour(Math.random() < 0.5 ? 'natural' : pickOne(ok).id));
-    }
-    if (free('beard')) set({ facialHair: g === 'man' ? pickOne(['none', 'none', 'stubble', 'mustache', 'goatee', 'short_beard', 'full_beard'] as const) : 'none' });
-    if (free('eyes')) {
+      set({ facialHair: g === 'man' ? pickOne(['none', 'none', 'stubble', 'mustache', 'goatee', 'short_beard', 'full_beard'] as const) : 'none' });
       const dark = Q.heritageOf(q) !== 'caucasian';
       set({ eyes: pickOne(dark ? ['blackbrown', 'darkbrown', 'brown'] : Q.EYES.map((e) => e.id)) });
+      set({ expression: pickOne(['neutral', 'neutral', 'happy', 'determined'] as const) });
     }
-    if (free('expression')) set({ expression: pickOne(['neutral', 'neutral', 'happy', 'determined'] as const) });
-    const seed = Math.floor(Math.random() * 1e6);
-    store.replaceAll({ ...(free('face') ? newFace(q, seed, cat) : q), name: 'character', seed });
-    toast(chosen.size ? 'New random picks, keeping the ones you chose.' : 'A random character. Tap anything below to change it.');
+    if (on('extras')) {
+      set(Q.applyGlasses(q, pickOne(Q.GLASSES).id));
+      set(Q.applyHat(q, pickOne(Q.HATS).id));
+      const jewelPool = Q.JEWELLERY.map((j) => j.id);
+      const jewelPicks: string[] = [], jewelBag = [...jewelPool];
+      const jewelCount = pickOne([0, 1, 1, 2, 2]);
+      for (let i = 0; i < jewelCount; i++) jewelPicks.push(jewelBag.splice(Math.floor(Math.random() * jewelBag.length), 1)[0]);
+      set({ accessories: [...q.accessories.filter((a) => !jewelPool.includes(a)), ...jewelPicks] });
+      set({ earrings: pickOne(Q.EARRING_OPTIONS).id as HumanParams['earrings'] });
+      if (q.earrings !== 'none') set({ earringMetal: pickOne(Q.METALS).id as HumanParams['earringMetal'] });
+      if (yearsToAge(q.age) >= 18) {
+        const tattooBag = Q.tattooOptions(q).filter((o) => !o.blocked).map((o) => o.id as HumanParams['tattoos'][number]);
+        const tattooPicks: HumanParams['tattoos'] = [];
+        const tattooCount = pickOne([0, 0, 1, 1, 2]);
+        for (let i = 0; i < tattooCount && tattooBag.length; i++) tattooPicks.push(tattooBag.splice(Math.floor(Math.random() * tattooBag.length), 1)[0]);
+        set({ tattoos: tattooPicks });
+      } else set({ tattoos: [] });
+      set({ carry: pickOne(Q.BAGS).id as HumanParams['carry'] });
+      set({ weapon: pickOne(Q.HELD).id as HumanParams['weapon'] });
+    }
+    let nextClip: string | undefined;
+    if (on('vehicle')) {
+      const vehicle = pickOne(Q.VEHICLES).id;
+      if (vehicle === 'none') set({ vehicle: 'none' });
+      else {
+        const v = vehicle as VehicleId | VehicleBody;
+        set(Q.vehiclePatch(q, v));
+        nextClip = VEHICLE_CLIP[Q.vehicleBase(v)];
+      }
+    }
+    if (on('action')) {
+      const actions = Q.actions(q, clip);
+      if (actions.length) nextClip = pickOne(actions).id;
+    }
+    if (!on('action') && (on('extras') || on('vehicle')) && !nextClip && !Q.actions(q, clip).some((a) => a.id === clip)) nextClip = 'idle';
+    const seed = on('hairFace') ? Math.floor(Math.random() * 1e6) : q.seed;
+    const nextFace = on('hairFace') ? newFace(q, seed, cat) : q;
+    // Randomised rows no longer count as manual picks; unchecked picks stay marked.
+    for (const scope of SURPRISE_OPTIONS) if (on(scope.id)) {
+      for (const row of ROWS[scope.rows]) chosen.delete(row);
+    }
+    store.replaceAll({ ...nextFace, name: 'character', seed });
+    if (nextClip) ctx.playClip(nextClip);
+    toast(`Randomised: ${names}. Untick a group above to keep it next time.`);
   }
 
   function readyMade() {
@@ -481,6 +578,32 @@ export function quickBuild(ctx: Ctx, hist: History): void {
     sec.querySelector<HTMLElement>('.qb-opt.on, .qb-opt')?.focus({ preventScroll: true });
   }
 
+  function surpriseSettings() {
+    const list = el('div', { className: 'qb-scope-list', role: 'group', ariaLabel: 'Choose what Surprise me randomises' });
+    for (const option of SURPRISE_OPTIONS) {
+      const input = el('input', { type: 'checkbox', checked: surpriseScopes.has(option.id) });
+      input.dataset.k = `surprise:${option.id}`;
+      input.dataset.scope = option.id;
+      input.addEventListener('change', () => {
+        if (input.checked) surpriseScopes.add(option.id); else surpriseScopes.delete(option.id);
+        saveSurpriseScopes(); render();
+        say(`Surprise me will randomise: ${surpriseNames() || 'nothing yet'}.`);
+      });
+      list.append(el('label', { className: 'qb-scope-chip', title: `${option.label}: ${option.hint}` }, input, el('span', { textContent: option.label })));
+    }
+    const defaults = el('button', { type: 'button', className: 'qb-scope-default', textContent: 'Defaults', title: 'Restore the default groups: face and extras included' });
+    defaults.dataset.k = 'surprise:defaults';
+    defaults.addEventListener('click', () => {
+      surpriseScopes = defaultSurpriseScopes(); saveSurpriseScopes(); render();
+      say('Surprise me defaults restored: face and extras included.');
+    });
+    return el('section', { className: 'qb-surprise', ariaLabel: 'Surprise me settings' },
+      el('div', { className: 'qb-surprise-head' }, el('span', { className: 'qb-surprise-title', textContent: 'Surprise me includes' }), defaults),
+      list,
+      el('p', { className: 'qb-surprise-note', textContent: 'Ticked groups are always randomised; unticked groups stay as they are. Defaults include a new face and extras. Gear changes can reset the preview clip to fit.' }),
+    );
+  }
+
   function render() {
     if (document.body.dataset.mode !== 'quick') {
       changed = false;
@@ -495,7 +618,11 @@ export function quickBuild(ctx: Ctx, hist: History): void {
     undo.addEventListener('click', () => hist.undo());
     const redo = el('button', { className: 'qb-act', textContent: '↷ Redo', title: 'Redo (Shift+Ctrl/Cmd+Z)', disabled: !hist.canRedo() });
     redo.addEventListener('click', () => hist.redo());
-    const surpriseBtn = el('button', { className: 'qb-act primary', textContent: '🎲 Surprise me', title: 'Random picks for everything you haven\'t chosen yet' });
+    const included = surpriseNames();
+    const surpriseBtn = el('button', {
+      className: 'qb-act primary', textContent: '🎲 Surprise me', disabled: !included,
+      title: included ? `Randomise only: ${included}` : 'Choose at least one group under Surprise me includes',
+    });
     surpriseBtn.addEventListener('click', surprise);
     const faceBtn = el('button', { className: 'qb-act', textContent: '☺ New face', title: 'A different face, keeping everything you chose' });
     faceBtn.addEventListener('click', freshFace);
@@ -523,7 +650,8 @@ export function quickBuild(ctx: Ctx, hist: History): void {
       el('section', { className: 'qb-summary' },
         el('div', { className: 'qb-kicker', textContent: 'Your character' }), sentence(q),
         el('div', { className: 'qb-actions' }, undo, redo, surpriseBtn, faceBtn, restart),
-        el('div', { className: 'qb-hint', textContent: 'Tap any option below: the character updates as you go. Tap a highlighted word above to jump to it.' })),
+        el('div', { className: 'qb-hint', textContent: 'Tap any option below: the character updates as you go. Tap a highlighted word above to jump to it.' }),
+        surpriseSettings()),
       readyMade(),
       ...steps,
       el('section', { className: 'qb-done' },
