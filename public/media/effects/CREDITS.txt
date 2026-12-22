@@ -1,0 +1,115 @@
+Ara Studio sound effects
+
+Recordings supplied by the project owner in sound-for-ara, new-sound-effects, newer-sound-effects and newest-sounds.
+Audio retains its own rights and is not covered by Ara's MIT code licence.
+Web versions use FFmpeg VBR MP3 compression at 48 kHz stereo, with 1 dB
+of additional headroom. Heavy rain and sandstorm are raised so their peaks sit
+about 1 dB below full scale. No trimming, looping or time-stretching is applied.
+
+Suppressed pistol shot
+Original: sound-for-ara/Single_suppressed_pistol_shot.wav
+Web file: suppressed-pistol-shot.mp3
+
+Body fall thump
+Original: sound-for-ara/Body_fall_thump.wav
+Web file: body-fall-thump.mp3
+
+Rifle shot
+Original: new-sound-effects/rifle_shot_#2-1793963191245.wav
+Web file: rifle-shot.mp3
+
+Motorcycle engine
+Original: new-sound-effects/sustained_motorcycle_#3-1793882377486.wav
+Web file: motorcycle-engine.mp3
+
+Car engine
+Original: new-sound-effects/sustained_car_sound__#3-1793882476167.wav
+Web file: car-engine.mp3
+
+Boat engine
+Original: new-sound-effects/sustained_boat_sound_#3-1793882521640.wav
+Web file: boat-engine.mp3
+
+Wind
+Original: new-sound-effects/sustained_wind_sound_#1-1793962999219.wav
+Web file: wind.mp3
+
+Forest and birds
+Original: new-sound-effects/forest_with_birds_an_#3-1793963029362.wav
+Web file: forest-birds.mp3
+
+Ocean
+Original: new-sound-effects/sustained_ocean_soun_#1-1793963083248.wav
+Web file: ocean.mp3
+
+Fighting stance footwork
+Original: newer-sound-effects/Light_sneaker_shuffl_#1-1794175869066.wav
+Web file: fight-footwork.mp3
+
+Punch combo
+Original: newer-sound-effects/Three_fast_punches_w_#2-1794175947919.wav
+Web file: punch-combo.mp3
+
+Low punch
+Original: newer-sound-effects/A_quick_low_body_pun_#1-1794176000864.wav
+Web file: low-punch.mp3
+
+Front kick
+Original: newer-sound-effects/Trousers_rustle_as_t_#4-1794176081857.wav
+Web file: front-kick.mp3
+
+Roundhouse kick
+Original: newer-sound-effects/A_shoe_squeaks_as_th_#3-1794176241804.wav
+Web file: roundhouse-kick.mp3
+
+Block impact
+Original: newer-sound-effects/Forearms_snap_up_wit_#3-1794176296196.wav
+Web file: block-impact.mp3
+
+Block (late impact)
+Original: newer-sound-effects/Forearms_snap_up_wit_#1-1794176408066.wav
+Web file: block-late.mp3
+
+Take cover steps
+Original: newer-sound-effects/Two_quick_boot_steps_#2-1794176632198.wav
+Web file: take-cover-steps.mp3
+
+Cover fire
+Original: newer-sound-effects/A_soldier_rises_from_#4-1794176687617.wav
+Web file: cover-fire.mp3
+
+Bullet hit
+Original: newer-sound-effects/A_bullet_strikes_a_b_#2-1794176573282.wav
+Web file: bullet-hit.mp3
+
+Bullet hit and fall
+Original: newer-sound-effects/A_bullet_impact_and__#2-1794176488234.wav
+Web file: bullet-hit-fall.mp3
+
+Heavy rain
+Original: newest-sounds/HEAVY_RAIN_#2-1794487207359.wav
+Web file: heavy-rain.mp3
+
+Sandstorm
+Original: newest-sounds/SANDSTORM_#1-1794487280784.wav
+Web file: sandstorm.mp3
+
+Police siren
+Original: siren-sounds/steady_volume_police_#1-1796934456764.wav
+Web file: police-siren.mp3
+
+Ambulance siren
+Original: siren-sounds/steady_volume_ambula_#3-1796935268619.wav
+Web file: ambulance-siren.mp3
+
+Grenade blast
+Original: explosion-sounds/grenade-blast.wav (the opening silence trimmed from A_single_hand_grenad_#3-1797009560730.mp3)
+Web file: grenade-blast.mp3
+
+Distant blast
+Original: explosion-sounds/distant-blast.wav (the opening silence trimmed from A_muffled,_distant_e_#4-1797009650159.mp3)
+Web file: distant-blast.mp3
+
+Grenade landing
+Original: explosion-sounds/grenade-landing.wav (the opening silence trimmed from A_small_metal_grenad_#4-1797009714080.mp3)
+Web file: grenade-landing.mp3

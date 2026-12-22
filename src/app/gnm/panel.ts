@@ -1,0 +1,371 @@
+/**
+ * The "GNM Face" HUD panel for the 3D Gen builder.
+ *
+ * It is deliberately additive: when the panel is closed or stopped nothing in
+ * the generator, animation bar, sharing or export paths changes. While active
+ * it sets Viewer.setFaceOverride with GNM-derived morph weights and an optional
+ * head pose each animation frame.
+ */
+import { FACE_SHAPE_NAMES } from '../../core/face';
+import type { Ctx } from '../ui/context';
+import {
+  DEMO_PERFORMANCES, SEMANTIC, SEMANTIC_SHORT, clamp, decodeSemantic,
+  gnmExpression, gnmFaceWeights, type ShapeWeights,
+} from './mapping';
+import { GnmHeadTheatre } from './solver';
+import { FaceMocap, eulerFromMatrix, type FaceFrame } from './tracker';
+
+type Source = 'idle' | 'camera' | 'demo' | 'preset' | 'manual';
+type HeadPose = { pitch: number; yaw: number; roll: number };
+const DEG = Math.PI / 180;
+const $id = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const ZERO_POSE: HeadPose = { pitch: 0, yaw: 0, roll: 0 };
+const DEMO_SEQUENCE = [0, 1, 0, 2, 0, 3, 0, 6, 0, 7, 0, 8, 0, 5, 0, 4, 0];
+
+function interpolate(a: ShapeWeights, b: ShapeWeights, t: number): ShapeWeights {
+  const out: ShapeWeights = {};
+  for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) out[key] = (a[key] ?? 0) + ((b[key] ?? 0) - (a[key] ?? 0)) * t;
+  return out;
+}
+const ease = (t: number) => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+const angleLerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+export function gnmMocapPanel(ctx: Ctx): void {
+  const panel = $id('gnm-panel');
+  const toggle = $id<HTMLButtonElement>('gnm-toggle');
+  const video = $id<HTMLVideoElement>('gnm-video');
+  const trackerStat = $id('gnm-tracker-stat');
+  const targetStat = $id('gnm-target-stat');
+  const status = $id('gnm-status');
+  const sourceEl = $id('gnm-source-stat');
+  const phiCount = $id('gnm-phi-count');
+  const captureTag = $id('gnm-capture-tag');
+  const captureEmpty = $id('gnm-capture-empty');
+  const semanticEl = $id('gnm-semantic');
+  const presetEl = $id('gnm-presets');
+  const cameraBtn = $id<HTMLButtonElement>('gnm-camera');
+  const goLiveBtn = $id<HTMLButtonElement>('gnm-go-live');
+  const gainInput = $id<HTMLInputElement>('gnm-gain');
+  const mirrorInput = $id<HTMLInputElement>('gnm-mirror');
+  const headInput = $id<HTMLInputElement>('gnm-head');
+  let engine: GnmHeadTheatre | undefined;
+  let engineLoad: Promise<GnmHeadTheatre> | undefined;
+  let tracker: FaceMocap | undefined;
+  let isOpen = false;
+  let source: Source = 'idle';
+  let presetWeights: ShapeWeights = {};
+  let manualWeights: ShapeWeights = {};
+  let manualMatrix: number[] | null = null;
+  let manualHasFace = false;
+  let lastFrame: FaceFrame | null = null;
+  let activePreset = '';
+  let gain = 1.15;
+  let mirror = true;
+  let followHead = true;
+  let faceNames: string[] = [];
+
+  const phi = new Float32Array(21);
+  const smoothPhi = new Float32Array(21);
+  const semantic = new Float32Array(12);
+  let faceWeights: Float32Array = new Float32Array(0);
+  let activeTargets = 0, activePhi = 0;
+  let pose: HeadPose = { ...ZERO_POSE };
+  let targetPose: HeadPose = { ...ZERO_POSE };
+  let poseDeg: [number, number, number] = [0, 0, 0];
+  let demoStep = 0, demoT = 0;
+  let demoFrom: ShapeWeights = {};
+  let detectorFps = 0, detectFrames = 0, detectWindow = performance.now();
+  let lastTime = performance.now();
+  let statusSerial = 0;
+
+  const semBars: HTMLElement[] = [];
+  for (let i = 0; i < SEMANTIC.length; i++) {
+    const d = document.createElement('div'); d.className = 'gnm-sem'; d.title = SEMANTIC[i].cls;
+    const track = document.createElement('div'); track.className = 'gnm-sem-track'; const fill = document.createElement('i'); track.append(fill);
+    const label = document.createElement('span'); label.textContent = SEMANTIC_SHORT[i];
+    d.append(track, label); semanticEl.append(d); semBars.push(fill);
+  }
+  const presetButtons: HTMLButtonElement[] = [];
+  for (const demo of DEMO_PERFORMANCES) {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.preset = demo.id; b.textContent = demo.label; b.title = `GNM performance: ${demo.label}`;
+    b.addEventListener('click', () => { void startPreset(demo.id); });
+    presetEl.append(b); presetButtons.push(b);
+  }
+  function markPreset(id: string) {
+    for (const b of presetButtons) b.setAttribute('aria-pressed', b.dataset.preset === id ? 'true' : 'false');
+  }
+  function say(text: string, error = false, sticky = false) {
+    status.textContent = text;
+    status.classList.toggle('gnm-error', error);
+    if (!sticky) { const serial = ++statusSerial; window.setTimeout(() => { if (statusSerial === serial && source !== 'idle') status.textContent = status.dataset.base ?? text; }, 4800); }
+  }
+  function setBase(text: string) { status.dataset.base = text; }
+  function syncLiveButtons() {
+    const live = tracker?.running === true && source === 'camera';
+    cameraBtn.textContent = cameraBtn.disabled ? 'Starting…' : live ? 'End live' : 'Go Live';
+    cameraBtn.classList.toggle('gnm-live-on', live);
+    goLiveBtn.innerHTML = `<span class="gnm-live-dot"></span> ${live ? 'End live' : 'Go Live'}`;
+    goLiveBtn.classList.toggle('gnm-live-on', live);
+    goLiveBtn.setAttribute('aria-pressed', String(live));
+  }
+  function getFaceNames(): string[] {
+    const ch = ctx.store.current;
+    if (!ch) return [...(FACE_SHAPE_NAMES as string[])];
+    return [...(ch.face?.names ?? [])];
+  }
+  function refreshFaceNames() {
+    faceNames = getFaceNames();
+    faceWeights = new Float32Array(faceNames.length);
+  }
+  refreshFaceNames();
+  ctx.store.on('character', () => { refreshFaceNames(); });
+
+  function ensureEngine(): Promise<GnmHeadTheatre> {
+    if (engine) return Promise.resolve(engine);
+    engineLoad ??= (async () => {
+      setBase('Opening official GNM Head bundle…');
+      try {
+        engine = await GnmHeadTheatre.create();
+        return engine;
+      } catch (e) {
+        engineLoad = undefined;
+        throw e;
+      }
+    })();
+    return engineLoad!;
+  }
+  async function prepareEngine(): Promise<boolean> {
+    if (engine) return true;
+    status.classList.remove('gnm-error');
+    status.textContent = 'Loading the official GNM Head solver from local files…';
+    try { await ensureEngine(); return true; }
+    catch (e) {
+      setBase(''); say(`GNM failed to load: ${e instanceof Error ? e.message : String(e)}`, true, true); source = 'idle'; return false;
+    }
+  }
+  function setCaptureState(kind: Source) {
+    panel.classList.toggle('gnm-camera-on', tracker?.running === true && source === 'camera');
+    captureEmpty.style.display = kind === 'camera' || kind === 'idle' ? '' : 'grid';
+    if (kind === 'demo') { captureEmpty.innerHTML = '<span>DEMO LOOP</span><small>GNM φ animating the real character</small>'; }
+    else if (kind === 'preset' || kind === 'manual') { captureEmpty.innerHTML = '<span>GNM PERFORMANCE</span><small>Synthetic ARKit-style scores · no camera needed</small>'; }
+    else { captureEmpty.innerHTML = '<span>CAMERA OFF</span><small>Start your camera or use a performance below.</small>'; }
+  }
+  function wake(kind: Exclude<Source, 'idle'>) {
+    source = kind;
+    panel.classList.add('gnm-running');
+    setCaptureState(kind);
+    captureTag.textContent = `GNM · ${kind}`;
+    lastTime = performance.now();
+  }
+  function stopAll(message = 'Stopped. The character’s own animations and resting face are active again.') {
+    statusSerial++;
+    tracker?.stop();
+    source = 'idle';
+    activePreset = '';
+    markPreset('');
+    panel.classList.remove('gnm-running', 'gnm-camera-on');
+    panel.classList.remove('gnm-mirror'); // restored by the mirror checkbox handler
+    panel.classList.toggle('gnm-mirror', mirror);
+    captureTag.textContent = 'GNM · idle';
+    captureEmpty.style.display = '';
+    captureEmpty.innerHTML = '<span>CAMERA OFF</span><small>Start your camera or use a performance below.</small>';
+    cameraBtn.disabled = false;
+    syncLiveButtons();
+    smoothPhi.fill(0); semantic.fill(0); pose = { ...ZERO_POSE }; targetPose = { ...ZERO_POSE }; poseDeg = [0, 0, 0];
+    ctx.viewer.setFaceOverride(null, null);
+    activeTargets = 0; activePhi = 0;
+    trackerStat.textContent = 'Idle';
+    updateReadouts();
+    setBase(message); status.classList.remove('gnm-error'); status.textContent = message;
+  }
+  function setOpen(open: boolean) {
+    if (open === isOpen) return;
+    isOpen = open;
+    panel.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    if (open) {
+      refreshFaceNames();
+      panel.classList.toggle('gnm-mirror', mirror);
+      if (!engine) void prepareEngine().then((ok) => { if (ok && source === 'idle') status.textContent = 'Ready. Press Go Live for webcam mocap, or try a performance below.'; });
+      if (source === 'idle') status.textContent = engine ? 'Ready. Press Go Live for webcam mocap, or try a performance below.' : 'Loading the official GNM Head solver from local files…';
+    } else stopAll('Closed. Face control returned to Ara.');
+  }
+  async function startPreset(id: string) {
+    if (!await prepareEngine()) return;
+    const demo = DEMO_PERFORMANCES.find((d) => d.id === id);
+    if (!demo) return;
+    tracker?.stop(); panel.classList.remove('gnm-camera-on'); cameraBtn.disabled = false; syncLiveButtons();
+    activePreset = id; presetWeights = demo.weights; source = 'preset'; wake('preset'); markPreset(id);
+    captureEmpty.innerHTML = `<span>${demo.label.toUpperCase()}</span><small>GNM φ → this character’s face targets</small>`;
+    setBase(`${demo.label}: GNM is driving ${faceNames.length} character face shapes.`); say(status.dataset.base ?? '');
+  }
+  async function startCamera() {
+    if (tracker?.running) { stopAll(); return; }
+    cameraBtn.disabled = true; syncLiveButtons();
+    try {
+      if (!await prepareEngine()) { cameraBtn.disabled = false; syncLiveButtons(); return; }
+      tracker ??= new FaceMocap();
+      setBase('Starting MediaPipe Face Landmarker and requesting the camera…'); say(status.dataset.base ?? '', false, true);
+      await tracker.startCamera(video);
+      activePreset = ''; markPreset('');
+      wake('camera');
+      panel.classList.add('gnm-camera-on');
+      cameraBtn.disabled = false; syncLiveButtons();
+      lastFrame = null;
+      setBase(`Camera live · MediaPipe ${tracker.backend} · 52 face scores → GNM.`); say(status.dataset.base ?? '');
+      panel.classList.toggle('gnm-mirror', mirror);
+    } catch (e) {
+      cameraBtn.disabled = false; syncLiveButtons();
+      panel.classList.remove('gnm-camera-on');
+      setBase(''); say(e instanceof Error ? e.message : String(e), true, true);
+    }
+  }
+  async function startDemo() {
+    if (!await prepareEngine()) return;
+    tracker?.stop(); panel.classList.remove('gnm-camera-on'); cameraBtn.disabled = false; syncLiveButtons();
+    activePreset = ''; markPreset('');
+    demoStep = 0; demoT = 0; demoFrom = {};
+    wake('demo'); setCaptureState('demo');
+    setBase('Demo loop: GNM performances drive this character. No camera is used.'); say(status.dataset.base ?? '');
+  }
+  function setDemoTargets(dt: number): ShapeWeights {
+    demoT += dt;
+    let current = DEMO_PERFORMANCES[DEMO_SEQUENCE[demoStep]];
+    const hold = current.id === 'rest' ? 0.85 : 1.65;
+    if (demoT >= hold) {
+      demoFrom = current.weights;
+      demoStep = (demoStep + 1) % DEMO_SEQUENCE.length;
+      demoT = 0;
+      current = DEMO_PERFORMANCES[DEMO_SEQUENCE[demoStep]];
+    }
+    const transition = 0.28;
+    return interpolate(demoFrom, current.weights, ease(clamp(demoT / transition, 0, 1)));
+  }
+  function targetCameraPose(frame: FaceFrame | null): HeadPose {
+    if (!followHead || !frame?.hasFace || !frame.matrix) return { ...ZERO_POSE };
+    const e = eulerFromMatrix(frame.matrix);
+    if (!e) return { ...ZERO_POSE };
+    return {
+      pitch: clamp(e.pitch / DEG, -24, 24),
+      yaw: clamp(e.yaw / DEG * (mirror ? -1 : 1), -36, 36),
+      roll: clamp(e.roll / DEG * (mirror ? -1 : 1), -22, 22),
+    };
+  }
+  function updateReadouts() {
+    sourceEl.innerHTML = `${(engine?.rmsMm ?? 0).toFixed(1)} mm <small>RMS</small>`;
+    targetStat.textContent = `${activeTargets} / ${faceNames.length}`;
+    phiCount.textContent = `${activePhi}/21 φ active`;
+    semBars.forEach((fill, i) => { fill.style.width = `${Math.min(100, (semantic[i] / 1.5) * 100)}%`; });
+  }
+
+  toggle.addEventListener('click', () => setOpen(!isOpen));
+  $id('gnm-close').addEventListener('click', () => setOpen(false));
+  cameraBtn.addEventListener('click', () => void startCamera());
+  goLiveBtn.addEventListener('click', () => {
+    const live = tracker?.running === true && source === 'camera';
+    if (live) { stopAll(); setBase('Ready. Press Go Live for webcam mocap, or try a performance below.'); return; }
+    if (cameraBtn.disabled) return;
+    goLiveBtn.disabled = true;
+    setOpen(true);
+    void startCamera().finally(() => { goLiveBtn.disabled = false; });
+  });
+  $id('gnm-demo').addEventListener('click', () => void startDemo());
+  $id('gnm-stop').addEventListener('click', () => { stopAll(); setBase('Ready. Press Go Live for webcam mocap, or try a performance below.'); });
+  mirrorInput.addEventListener('change', () => { mirror = mirrorInput.checked; panel.classList.toggle('gnm-mirror', mirror); });
+  headInput.addEventListener('change', () => { followHead = headInput.checked; if (!followHead) targetPose = { ...ZERO_POSE }; });
+  gainInput.addEventListener('input', () => { gain = Number(gainInput.value); $id('gnm-gain-out').textContent = `${gain.toFixed(2)}×`; });
+  $id('gnm-faceview').addEventListener('click', () => {
+    const cb = $id<HTMLInputElement>('face');
+    cb.checked = !cb.checked;
+    cb.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && isOpen && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) setOpen(false);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && (source === 'camera')) stopAll('Camera paused because the tab is in the background.');
+  });
+
+  function tick(now: number) {
+    requestAnimationFrame(tick);
+    const dt = Math.min(0.1, Math.max(0, (now - lastTime) / 1000));
+    lastTime = now;
+    if (source === 'idle') return;
+    if (faceNames.length === 0 || ctx.store.current?.face === undefined) refreshFaceNames();
+
+    let bs: ShapeWeights = {};
+    let detected = false;
+    if (source === 'preset') bs = presetWeights;
+    else if (source === 'demo') bs = setDemoTargets(dt);
+    else if (source === 'manual') { bs = manualWeights; detected = manualHasFace; }
+    else if (source === 'camera') {
+      tracker ??= new FaceMocap();
+      const frame = tracker.detect(now);
+      if (frame) {
+        lastFrame = frame;
+        detectFrames++;
+        if (now - detectWindow > 1000) { detectorFps = detectFrames * 1000 / (now - detectWindow); detectFrames = 0; detectWindow = now; }
+      }
+      detected = !!lastFrame?.hasFace;
+      bs = detected ? lastFrame!.bs : {};
+    }
+
+    // Mirroring is a selfie-camera convention. Held performances and the demo
+    // loop name the character's own left/right unambiguously.
+    const useMirror = mirror && (source === 'camera' || source === 'manual');
+    gnmExpression(bs, useMirror, gain, phi);
+    const alpha = 1 - Math.exp(-dt * (source === 'camera' ? 22 : 15));
+    let active = 0;
+    for (let i = 0; i < 21; i++) {
+      smoothPhi[i] += (phi[i] - smoothPhi[i]) * alpha;
+      if (Math.abs(smoothPhi[i]) > 0.025) active++;
+    }
+    activePhi = active;
+    decodeSemantic(smoothPhi, semantic);
+
+    let nextPose: HeadPose = { ...ZERO_POSE };
+    if (source === 'camera') nextPose = detected ? targetCameraPose(lastFrame) : { ...ZERO_POSE };
+    else if (source === 'demo' && followHead) {
+      const t = now / 1000;
+      nextPose = { pitch: Math.sin(t * 0.62) * 3.2, yaw: Math.sin(t * 0.77) * 10, roll: Math.sin(t * 0.51) * 3.5 };
+    } else if (source === 'manual') nextPose = targetCameraPose({ bs: manualWeights, matrix: manualMatrix, hasFace: manualHasFace, at: now });
+    targetPose = nextPose;
+    const pk = 1 - Math.exp(-dt * 12);
+    pose = { pitch: angleLerp(pose.pitch, targetPose.pitch, pk), yaw: angleLerp(pose.yaw, targetPose.yaw, pk), roll: angleLerp(pose.roll, targetPose.roll, pk) };
+    poseDeg = [pose.pitch, pose.yaw, pose.roll];
+
+    // Refresh names for every character build (and start neutral if no face targets).
+    const names = faceNames.length ? faceNames : getFaceNames();
+    if (names !== faceNames) faceNames = names;
+    if (faceWeights.length !== faceNames.length) faceWeights = new Float32Array(faceNames.length);
+    faceWeights = gnmFaceWeights(smoothPhi, faceNames, semantic);
+    activeTargets = 0; for (let i = 0; i < faceWeights.length; i++) if (faceWeights[i] > 0.008) activeTargets++;
+    const hasHead = Math.abs(pose.pitch) + Math.abs(pose.yaw) + Math.abs(pose.roll) > 0.03;
+    ctx.viewer.setFaceOverride(faceNames.length ? faceWeights : null, hasHead ? { pitch: pose.pitch * DEG, yaw: pose.yaw * DEG, roll: pose.roll * DEG } : null);
+    engine?.evaluate(smoothPhi, poseDeg, now);
+
+    if (source === 'camera' && tracker) {
+      trackerStat.textContent = tracker.lastError ? 'Tracker error' : detected ? `${tracker.backend} · ${detectorFps.toFixed(0)} fps` : 'Searching…';
+      if (tracker.lastError) { const msg = tracker.lastError; tracker.lastError = ''; setBase(''); say(`Tracking error: ${msg}`, true, true); }
+    } else if (source === 'demo') trackerStat.textContent = 'Demo loop';
+    else if (source === 'preset') trackerStat.textContent = `GNM preset${activePreset ? ': ' + activePreset : ''}`;
+    else if (source === 'manual') trackerStat.textContent = 'External frame';
+    captureTag.textContent = `GNM · ${source === 'demo' ? 'demo' : source === 'camera' ? (detected ? 'face locked' : 'searching') : source === 'manual' ? 'input' : 'preset'}`;
+    updateReadouts();
+  }
+
+  // Developer / automated-verification hooks (not needed for normal use).
+  (window as unknown as { __gnmMocap: unknown }).__gnmMocap = {
+    get open() { return isOpen; }, get source() { return source; }, get faceNames() { return [...faceNames]; }, get semantic() { return Array.from(semantic); },
+    get phi() { return Array.from(smoothPhi); }, get weights() { return Array.from(faceWeights); }, get activeTargets() { return activeTargets; },
+    get pose() { return { ...pose }; }, get engine() { return engine; }, get tracker() { return tracker; },
+    setOpen, startDemo: () => void startDemo(), startPreset: (id: string) => void startPreset(id), stop: () => stopAll(),
+    inject(weights: ShapeWeights, matrix: number[] | null = null, hasFace = true) {
+      tracker?.stop(); panel.classList.remove('gnm-camera-on');
+      manualWeights = weights; manualMatrix = matrix; manualHasFace = hasFace; activePreset = ''; markPreset('');
+      source = 'manual'; wake('manual'); setCaptureState('manual'); setBase('External frame input (debug).'); status.textContent = status.dataset.base ?? '';
+    },
+  };
+
+  requestAnimationFrame(tick);
+}

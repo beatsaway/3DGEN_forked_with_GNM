@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ara 3D Gen: Free 3D Character Creator, Rigged &amp; Animated</title>
+    <meta name="description" content="Create realistic 3D characters free in your browser. Auto-rigged, 261 animations, GLB, FBX and OBJ export for Unity, Unreal, Godot and Blender. Open source." />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <link rel="canonical" href="https://ara3dgen.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://ara3dgen.com/" />
+    <meta property="og:site_name" content="Ara 3D Gen" />
+    <meta property="og:title" content="Ara 3D Gen: realistic 3D characters, rigged, animated, yours" />
+    <meta property="og:description" content="Free and open source. Generate unlimited rigged, animated characters in your browser and export GLB, FBX or OBJ for any engine." />
+    <meta property="og:image" content="https://ara3dgen.com/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Ara 3D Gen: three generated characters next to the tagline Realistic 3D characters. Rigged, animated, yours." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Ara 3D Gen: realistic 3D characters, rigged, animated, yours" />
+    <meta name="twitter:description" content="Free and open source. Unlimited rigged, animated characters in your browser. GLB, FBX, OBJ." />
+    <meta name="twitter:image" content="https://ara3dgen.com/og.jpg" />
+    <meta name="theme-color" content="#09090b" />
+    <link rel="stylesheet" href="/src/landing/landing.css" />
+    <!-- Scroll reveals hide sections until the page script shows them; without the script, nothing stays hidden. -->
+    <script>document.documentElement.classList.add('js');setTimeout(function(){if(!window.__landing)document.documentElement.classList.remove('js')},3000);</script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "SoftwareApplication",
+            "name": "Ara 3D Gen",
+            "url": "https://ara3dgen.com/",
+            "image": "https://ara3dgen.com/og.jpg",
+            "description": "Free, open-source generator for realistic 3D human characters. Auto-rigged with Mixamo-compatible bones, 261 animations, clothing, hair, tattoos and weapons. Exports GLB, FBX and OBJ for Unity, Unreal Engine, Godot, Blender and three.js.",
+            "applicationCategory": "DesignApplication",
+            "applicationSubCategory": "3D character creator",
+            "operatingSystem": "Web browser, Windows, macOS, Linux",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+            "license": "https://opensource.org/licenses/MIT",
+            "isAccessibleForFree": true,
+            "sameAs": ["https://github.com/olatunde85/3d-gen"],
+            "featureList": ["Realistic human characters", "Automatic rigging", "261 game-ready animations", "Ara 3D Studio: short films of up to five scenes, with 75 locations, dialogue, sound and MP4 export", "Ara Play: games with missions, races and runs, published online", "Ara Educate: lesson videos of up to ten minutes, with a teacher who writes on the board, shows code and slides, and explains", "GLB, FBX and OBJ export", "A three.js library, an embed, a command-line tool and an MCP server for AI assistants", "Ask Ara: write, voice and score with your own AI and voice keys", "Unlimited, no account"]
+          },
+          {
+            "@type": "WebSite",
+            "name": "Ara 3D Gen",
+            "url": "https://ara3dgen.com/"
+          }
+        ]
+      }
+    </script>
+
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="nav">
+      <a class="brand" href="./" aria-label="Ara 3D Gen home"><span class="brand-mark">Ara</span> <span class="brand-sub">3D Gen</span></a>
+      <nav id="site-nav" aria-label="Main">
+        <div class="nav-group">
+          <button type="button" class="nav-drop-btn" aria-expanded="false" aria-controls="nav-products">Products <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></button>
+          <div class="nav-drop" id="nav-products">
+            <a href="app/"><b>Builder</b><span>Make a realistic 3D character</span></a>
+            <a href="studio/"><b>Studio</b><span>Direct short films</span></a>
+            <a href="play/"><b>Play</b><span>Turn characters into games</span></a>
+            <a href="educate/"><b>Educate</b><span>Make lesson videos</span></a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <button type="button" class="nav-drop-btn" aria-expanded="false" aria-controls="nav-library">Library <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></button>
+          <div class="nav-drop" id="nav-library">
+            <a href="characters/"><b>Characters</b><span>78 ready-made characters</span></a>
+            <a href="sets/"><b>Sets</b><span>3D sets for your stories</span></a>
+            <a href="developers/"><b>Developers</b><span>Library, embed, CLI and MCP</span></a>
+            <a href="built-with/"><b>Built with Ara</b><span>Games and apps made with Ara</span></a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <button type="button" class="nav-drop-btn" aria-expanded="false" aria-controls="nav-tools">Tools <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></button>
+          <div class="nav-drop" id="nav-tools">
+            <a href="tools/animate-your-character/"><b>Animate your character</b><span>Ara’s animations on your rigged model</span></a>
+            <a href="tools/retarget-animations/"><b>Retarget animations</b><span>Mixamo and mocap onto your character</span></a>
+            <a href="tools/rig-a-character/"><b>Rig your character</b><span>A skeleton for a model without one</span></a>
+            <a href="tools/text-to-speech/"><b>Text to speech</b><span>Ten voices, as MP3 or WAV</span></a>
+          </div>
+        </div>
+        <a href="#ai">Ask Ara</a>
+        <a href="docs/">Docs</a>
+        <a class="nav-extra" href="https://github.com/olatunde85/3d-gen">GitHub</a>
+        <ara-account class="menu-account"></ara-account>
+      </nav>
+      <div class="nav-end">
+        <ara-account class="nav-account"></ara-account>
+        <a class="nav-github" href="https://github.com/olatunde85/3d-gen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>GitHub</a>
+        <a class="btn btn-primary btn-sm" href="app/">Open Builder</a>
+        <button type="button" class="nav-menu" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><span></span><span></span></button>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- Hero -->
+      <section class="hero">
+        <video class="hero-video" src="/media/hero/loop.mp4" poster="/media/hero/loop-poster.webp" autoplay muted loop playsinline preload="auto" aria-label="A World of Stories, a film made with Ara"></video>
+        <div class="hero-controls" hidden><button type="button" data-act="mute" aria-label="Mute"><svg class="i-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg><svg class="i-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></svg><span>Mute</span></button><button type="button" data-act="full" aria-label="Full screen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Full screen</span></button><button type="button" data-act="exit" aria-label="Exit film"><span>Exit film</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+        <div class="hero-copy">
+          <a class="announce" href="studio/"><span class="announce-tag">New</span><span class="ann-long">Studio: set your film by day or night, in rain or fog</span><span class="ann-short">Studio: film by day or night, rain or fog</span><span class="announce-arrow" aria-hidden="true">→</span></a>
+          <h1>Build it. <br class="br-phone" />Film it.<br /><span class="grad">Play it.</span></h1>
+          <p class="lede">Realistic 3D characters you can rig, animate, film and turn into games, in your browser. No account, no install, and everything you make is yours.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary hero-btn" href="app/">Start building</a>
+            <button class="btn btn-ghost hero-btn watch-film" type="button">Watch the film <small>1:14</small></button>
+          </div>
+          <ul class="checks">
+            <li>Free &amp; open source (MIT)</li>
+            <li>CC0 characters</li>
+            <li>Export GLB, FBX, OBJ, MP4</li>
+          </ul>
+        </div>
+        <section class="makes" aria-labelledby="makes-title">
+          <h2 id="makes-title" class="makes-title">What you can make</h2>
+          <div class="make-grid">
+            <a class="make" href="#build"><span class="make-body"><span class="make-head"><b>Build</b></span><span class="make-text">A realistic 3D character, rigged and ready to export.</span></span><span class="make-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span></a>
+            <a class="make" href="#studio"><span class="make-body"><span class="make-head"><b>Film</b><span class="make-tag">Studio</span></span><span class="make-text">Direct your characters in short films and export an MP4.</span></span><span class="make-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span></a>
+            <a class="make" href="#play"><span class="make-body"><span class="make-head"><b>Play</b></span><span class="make-text">Turn your characters into a game and publish it online.</span></span><span class="make-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span></a>
+            <a class="make" href="#educate"><span class="make-body"><span class="make-head"><b>Educate</b></span><span class="make-text">Lesson videos with a teacher who explains on a board.</span></span><span class="make-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span></a>
+          </div>
+        </section>
+      </section>
+
+      <!-- Numbers -->
+      <section class="numbers reveal" aria-label="Ara 3D Gen in numbers">
+        <div><b data-count="6" data-after="M+">6M+</b><span>monthly asset requests</span></div>
+        <div><b data-count="261">261</b><span>animations</span></div>
+        <div><b data-count="75">75</b><span><a href="sets/">film locations</a></span></div>
+        <div><b data-count="219">219</b><span>detail sliders</span></div>
+        <div><b data-count="78">78</b><span><a href="characters/">ready-made characters</a></span></div>
+      </section>
+
+      <!-- 01 Build -->
+      <section id="build" class="chapter">
+        <header class="chapter-head reveal">
+          <p class="index"><span>01</span>Build</p>
+          <h2>Characters you’d actually ship.</h2>
+          <p class="chapter-lede">Start from a preset or a blank body and shape everything: body, face, skin, hair, clothes and props. Every character is rigged and animated the moment you export it.</p>
+          <a class="more" href="app/">Open the builder <span aria-hidden="true">→</span></a>
+        </header>
+        <figure class="chapter-media reveal">
+          <div class="frame"><img src="/media/builder.jpg" alt="The Ara builder: The Female Executive in her cream pantsuit, with the quick-build controls on the left and export, Studio and Share at the bottom" width="2000" height="1250" loading="lazy" /></div>
+        </figure>
+        <dl class="specs stagger">
+          <div><dt>Realistic humans</dt><dd>The CC0 MakeHuman dataset: 900+ morph targets, 219 detail sliders, 20 photo-based skins and three detail levels.</dd></div>
+          <div><dt>Clothing and culture</dt><dd>Tops, bottoms, wrappers, uniforms and 30+ accessories in kente, aso-oke, ankara, adire, camo and leather, all recolourable.</dd></div>
+          <div><dt>Hair, beards, tattoos</dt><dd>Cornrows, box braids, a mohawk and buzz cuts, stubble to full beards, tattoos and earrings, fitted to every head.</dd></div>
+          <div><dt>Automatic rigging</dt><dd>Mixamo bone names for Unity, Unreal and Godot. Game, lite or full skeletons, A- or T-pose, face bones and a weapon socket.</dd></div>
+          <div><dt>Faces that come alive</dt><dd>Blinking, 9 expressions with real teeth and tongue, and lip-sync mouth shapes, exported as blend shapes.</dd></div>
+          <div><dt>261 animations</dt><dd>Motion-captured walks and runs, fights, emotes, sitting, swimming, a shooter set with cover, and riding 14 vehicles.</dd></div>
+          <div><dt>Weapons and props</dt><dd>Rifles, pistols, swords and knives held properly in every pose, bags to carry and vehicles fitted to each rider.</dd></div>
+          <div><dt>Exports you can trust</dt><dd>GLB, FBX and OBJ: static, rigged or animated, one file or one per clip. The export panel lists every file first.</dd></div>
+        </dl>
+      </section>
+
+      <!-- 02 Film -->
+      <section id="studio" class="chapter">
+        <header class="chapter-head reveal">
+          <p class="index"><span>02</span>Film</p>
+          <h2>Direct your characters in short films.</h2>
+          <p class="chapter-lede">Cast up to five characters in a scene and direct each one on a timeline. Add dialogue, sound and music, then export an MP4.</p>
+          <p class="more-row"><a class="more" href="studio/">Open Studio <span aria-hidden="true">→</span></a><a class="more more-quiet" href="docs/studio/">Studio guide</a></p>
+        </header>
+        <div class="locations stagger" aria-label="Some of the Studio locations">
+          <figure><img src="/studio-location-previews/mansion.webp" alt="" loading="lazy" width="960" height="600" /><figcaption>Mansion</figcaption></figure>
+          <figure><img src="/studio-location-previews/bank.webp" alt="" loading="lazy" width="960" height="600" /><figcaption>Bank</figcaption></figure>
+          <figure><img src="/studio-location-previews/military-base.webp" alt="" loading="lazy" width="960" height="600" /><figcaption>Military base</figcaption></figure>
+          <figure><img src="/studio-location-previews/market-street.webp" alt="" loading="lazy" width="960" height="600" /><figcaption>Market street</figcaption></figure>
+          <figure><img src="/studio-location-previews/city-block.webp" alt="" loading="lazy" width="960" height="600" /><figcaption>City block</figcaption></figure>
+          <figure><img src="/studio-location-previews/freight-depot.webp" alt="" loading="lazy" width="960" height="600" /><figcaption>Freight depot</figcaption></figure>
+          <figure><img src="/studio-location-previews/desert-outpost.webp" alt="" loading="lazy" width="960" height="600" /><figcaption>Desert compound</figcaption></figure>
+          <figure><img src="/studio-location-previews/harbour.webp" alt="" loading="lazy" width="960" height="600" /><figcaption>Harbour</figcaption></figure>
+          <figure><img src="/studio-location-previews/sunset-beach.webp" alt="" loading="lazy" width="960" height="600" /><figcaption>Sunset beach</figcaption></figure>
+          <figure><img src="/studio-location-previews/city-rooftop.webp" alt="" loading="lazy" width="960" height="600" /><figcaption>City rooftop</figcaption></figure>
+          <figure><img src="/studio-location-previews/highway.webp" alt="" loading="lazy" width="960" height="600" /><figcaption>Highway</figcaption></figure>
+          <figure><img src="/studio-location-previews/living-room.webp" alt="" loading="lazy" width="960" height="600" /><figcaption>Living room</figcaption></figure>
+        </div>
+        <dl class="specs stagger">
+          <div><dt>Locations</dt><dd>Homes, offices, streets, beaches, a train, a plane and a stadium, by day or night, in rain or fog.</dd></div>
+          <div><dt>A cast per scene</dt><dd>Your own characters or presets, each on its own timeline of actions.</dd></div>
+          <div><dt>Vehicles</dt><dd>Cars, motorbikes, boats, a horse, a helicopter and a jet, with driving and crashes.</dd></div>
+          <div><dt>Action</dt><dd>Fight scenes, sword combos and gunfights from cover.</dd></div>
+          <div><dt>Sound</dt><dd>Dialogue with lips that follow it, plus sound effects and music mixed in.</dd></div>
+          <div><dt>Cameras and text</dt><dd>Wide, medium and close shots, with subtitles and speech bubbles.</dd></div>
+          <div><dt>Assist</dt><dd>Describe a film and Ara writes it, or bring one from any AI assistant.</dd></div>
+          <div><dt>MP4 export</dt><dd>720p or 1080p with sound, in landscape or portrait.</dd></div>
+        </dl>
+      </section>
+
+      <!-- 03 Play -->
+      <section id="play" class="chapter">
+        <header class="chapter-head reveal">
+          <p class="index"><span>03</span>Play</p>
+          <h2>Make a game. Publish it in a minute.</h2>
+          <p class="chapter-lede">Cast your characters in missions, races and endless runs, string up to ten chapters into a campaign, then put it on the web with one click. No code, no engine, no install.</p>
+          <p class="more-row"><a class="more" href="play/">Open Ara Play <span aria-hidden="true">→</span></a><a class="more more-quiet" href="docs/play/">Ara Play guide</a><a class="more more-quiet" href="docs/hosting-games/">Hosting your game</a></p>
+        </header>
+        <figure class="chapter-media reveal">
+          <div class="frame">
+            <video class="reel-video" data-reel="play" muted loop playsinline preload="none" poster="/media/ara-play-promo-poster.jpg" aria-label="Ara Play promo: Dead Drop, a demo game. A rescue, a companion boarding a pickup, a shootout, police in a city district, endless runs across five settings, two races, then the game builder, publishing and the game live in a browser"></video>
+            <button class="reel-sound" type="button" data-video="play"><span class="play" aria-hidden="true"></span>Watch with sound</button>
+          </div>
+          <figcaption>Dead Drop, a ten-chapter game made in Ara Play, played live.</figcaption>
+        </figure>
+        <dl class="specs stagger">
+          <div><dt>Missions</dt><dd>Escape, rescue and clear across five locations: reach, download, defend, survive, escort, chase and convoy.</dd></div>
+          <div><dt>Companions and vehicles</dt><dd>Free a companion who follows you and rides along. 14 drivable vehicles, from a keke to a muscle car.</dd></div>
+          <div><dt>Combat</dt><dd>Pistols, rifles and grenades, cover, stealth takedowns, snipers, heavies and squad leaders.</dd></div>
+          <div><dt>A city between chapters</dt><dd>Free roam with traffic, pedestrians, police and a wanted level, side jobs and a car radio.</dd></div>
+          <div><dt>Arcade races</dt><dd>11 circuits, 14 vehicles from a keke to a city bus, drifting, nitro, items, ghosts, cups and expert rivals.</dd></div>
+          <div><dt>Endless runs</dt><dd>11 settings and 7 power-ups, including spring boots and a hoverboard.</dd></div>
+          <div><dt>Campaigns and story</dt><dd>Up to ten chapters with branching choices, dialogue, voices and opening and ending films.</dd></div>
+          <div><dt>Publish online</dt><dd>Live in about a minute with no sign-up, ready to claim into your own free account, or download it and host it anywhere.</dd></div>
+        </dl>
+      </section>
+
+      <!-- 04 Teach -->
+      <section id="educate" class="chapter">
+        <header class="chapter-head reveal">
+          <p class="index"><span>04</span>Teach</p>
+          <h2>Lesson videos, taught by your characters.</h2>
+          <p class="chapter-lede">Write the steps and what to say. A teacher walks to the board, writes them out by hand, points and explains, and brings down a projector screen for code, slides and diagrams. Lessons run up to ten minutes and export as an MP4 with the voice and captions.</p>
+          <p class="more-row"><a class="more" href="educate/">Open Ara Educate <span aria-hidden="true">→</span></a><a class="more more-quiet" href="docs/educate/">Educate guide</a></p>
+        </header>
+        <ul class="lessons stagger" aria-label="Lessons to open in Ara Educate">
+          <li><a class="lesson-card" href="educate/#template=equation">
+            <img src="/media/lessons/equation.webp" width="800" height="450" loading="lazy" decoding="async" alt="A teacher beside a whiteboard where 2x + 3 = 11 is solved down to x = 4, circled and checked">
+            <span class="lesson-meta"><span><small>Maths</small><b>Solving for x</b></span><span class="lesson-edit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/></svg>Edit</span></span>
+          </a></li>
+          <li><a class="lesson-card" href="educate/#template=newton">
+            <img src="/media/lessons/newton.webp" width="800" height="450" loading="lazy" decoding="async" alt="A scientist in a laboratory beside a chalkboard working out F = 2 × 3 = 6 N">
+            <span class="lesson-meta"><span><small>Science</small><b>Newton’s laws of motion</b></span><span class="lesson-edit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/></svg>Edit</span></span>
+          </a></li>
+          <li><a class="lesson-card" href="educate/#template=python">
+            <img src="/media/lessons/python.webp" width="800" height="450" loading="lazy" decoding="async" alt="A Python function, greet, on a projector screen, run in a terminal that prints Hello, Ada">
+            <span class="lesson-meta"><span><small>Coding</small><b>Your first Python function</b></span><span class="lesson-edit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/></svg>Edit</span></span>
+          </a></li>
+          <li><a class="lesson-card" href="educate/#template=paragraph">
+            <img src="/media/lessons/paragraph.webp" width="800" height="450" loading="lazy" decoding="async" alt="A teacher in a home library beside a whiteboard listing Point, Evidence, Explain and Link">
+            <span class="lesson-meta"><span><small>English</small><b>Writing a strong paragraph</b></span><span class="lesson-edit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/></svg>Edit</span></span>
+          </a></li>
+          <li><a class="lesson-card" href="educate/#template=graphs">
+            <img src="/media/lessons/graphs.webp" width="800" height="450" loading="lazy" decoding="async" alt="A teacher pointing at a straight line drawn on axes beside y = mx + c">
+            <span class="lesson-meta"><span><small>Maths</small><b>Straight-line graphs</b></span><span class="lesson-edit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/></svg>Edit</span></span>
+          </a></li>
+          <li><a class="lesson-card" href="educate/#template=masterclass">
+            <img src="/media/lessons/masterclass.webp" width="800" height="450" loading="lazy" decoding="async" alt="A teacher and a student in a classroom, in front of a whiteboard listing what you can bring to Ara">
+            <span class="lesson-meta"><span><small>Five-minute tour</small><b>Ara 3D Gen in five minutes</b></span><span class="lesson-edit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/></svg>Edit</span></span>
+          </a></li>
+        </ul>
+        <dl class="specs stagger">
+          <div><dt>Handwriting on the board</dt><dd>A whiteboard or a chalkboard, three handwriting styles, and underlines, circles, ticks, arrows and graphs drawn from a formula.</dd></div>
+          <div><dt>Code that types itself</dt><dd>An editor with its colours, highlighted lines, mistakes underlined and fixed, and changes shown line by line, then a terminal that runs it.</dd></div>
+          <div><dt>Slides and images</dt><dd>Slides revealed point by point, and diagrams and photos zoomed into and highlighted.</dd></div>
+          <div><dt>A teacher who teaches</dt><dd>Any Ara character walks to the board, writes, points at what matters and talks to the class, with lips that follow the voice.</dd></div>
+          <div><dt>Voices and captions</dt><dd>Ten free voices made on your device, in 31 languages, or Gemini and ElevenLabs voices with your own key. Captions show every word.</dd></div>
+          <div><dt>Five rooms</dt><dd>A classroom, a laboratory, a studio, an office and a home library. The camera follows the lesson.</dd></div>
+          <div><dt>Save and share</dt><dd>Save a lesson as a file with its images, or send a link that opens it in Ara Educate, ready to play or change.</dd></div>
+          <div><dt>Assist and AI assistants</dt><dd>Describe a lesson and Ara writes it, or let Claude, Cursor or VS Code write one through the MCP server and open it with a link.</dd></div>
+        </dl>
+      </section>
+
+      <!-- 05 Connect: characters, animations, sets, AI and voices from elsewhere -->
+      <section id="bring" class="chapter">
+        <header class="chapter-head reveal">
+          <p class="index"><span>05</span>Connect</p>
+          <h2>Made anywhere. <span class="grad">At home in Ara.</span></h2>
+          <p class="chapter-lede">Characters rigged in other tools, animations you downloaded or captured, sets modelled in Blender, and your own AI and voices: Ara plays them together in the builder, Studio and the developer tools.</p>
+        </header>
+        <ul class="logo-wall reveal" aria-label="Works with"><li><i class="logo" style="--logo:url(/logos/blender.svg)" aria-hidden="true"></i>Blender</li><li>Mixamo</li><li>Ready Player Me</li><li>VRoid</li><li><i class="logo" style="--logo:url(/logos/googlegemini.svg)" aria-hidden="true"></i>Gemini</li><li><i class="logo" style="--logo:url(/logos/claude.svg)" aria-hidden="true"></i>Claude</li><li><i class="logo" style="--logo:url(/logos/openai.svg)" aria-hidden="true"></i>OpenAI</li><li><i class="logo" style="--logo:url(/logos/elevenlabs.svg)" aria-hidden="true"></i>ElevenLabs</li><li>OpenRouter</li></ul>
+        <div class="bring stagger">
+          <article>
+            <h3>Your characters</h3>
+            <p>Open a rigged character from another tool. Every Ara animation plays on it, and it exports with them baked in.</p>
+            <ul class="marks"><li>Mixamo</li><li>Ready Player Me</li><li>VRoid</li><li><i class="logo" style="--logo:url(/logos/blender.svg)" aria-hidden="true"></i>Blender</li></ul>
+            <ul class="marks"><li class="fmt">FBX</li><li class="fmt">GLB</li><li class="fmt">VRM</li></ul>
+            <a class="more" href="docs/import-characters/">Your own characters <span aria-hidden="true">→</span></a>
+          </article>
+          <article>
+            <h3>Your animations</h3>
+            <p>Drop in downloads, actions, motion capture or a still pose. Ara fits them to every character, its own and yours.</p>
+            <ul class="marks"><li>Mixamo</li><li><i class="logo" style="--logo:url(/logos/blender.svg)" aria-hidden="true"></i>Blender</li><li>Motion capture</li></ul>
+            <ul class="marks"><li class="fmt">FBX</li><li class="fmt">glTF</li><li class="fmt">BVH</li></ul>
+            <a class="more" href="docs/packs/">Content packs <span aria-hidden="true">→</span></a>
+          </article>
+          <article>
+            <h3>Your sets</h3>
+            <p>Model and light a place in Blender, export it with the free add-on and import it into Studio in one click.</p>
+            <ul class="marks"><li><i class="logo" style="--logo:url(/logos/blender.svg)" aria-hidden="true"></i>Blender</li><li>Export for Ara Studio add-on</li></ul>
+            <ul class="marks"><li class="fmt">GLB</li></ul>
+            <a class="more" href="docs/studio-sets/">Your own sets <span aria-hidden="true">→</span></a>
+          </article>
+          <article>
+            <h3>Your AI and voices</h3>
+            <p>Bring your API keys. Ara writes, voices and scores with them, and the keys never leave your browser.</p>
+            <ul class="marks"><li><i class="logo" style="--logo:url(/logos/googlegemini.svg)" aria-hidden="true"></i>Gemini</li><li><i class="logo" style="--logo:url(/logos/claude.svg)" aria-hidden="true"></i>Claude</li><li><i class="logo" style="--logo:url(/logos/openai.svg)" aria-hidden="true"></i>OpenAI</li><li><i class="logo" style="--logo:url(/logos/elevenlabs.svg)" aria-hidden="true"></i>ElevenLabs</li><li>OpenRouter</li></ul>
+            <a class="more" href="#ai">Ask Ara <span aria-hidden="true">→</span></a>
+          </article>
+        </div>
+      </section>
+
+      <!-- 06 Tools: single-job tools in the browser -->
+      <section id="tools" class="chapter">
+        <header class="chapter-head reveal">
+          <p class="index"><span>06</span>Tools</p>
+          <h2>One job each. <span class="grad">Free in your browser.</span></h2>
+          <p class="chapter-lede">Rig a model, put animations on it or give it a voice, without opening the builder. Your files stay on your computer, and the same jobs run in the ara3d command line and MCP server.</p>
+        </header>
+        <div class="bring stagger">
+          <article>
+            <h3>Rig your character</h3>
+            <p>Give a humanlike model a skeleton. Mark eight points on it, and Ara places its own skeleton inside and copies its body’s skin weights across.</p>
+            <ul class="marks"><li class="fmt">GLB</li><li class="fmt">glTF</li><li class="fmt">FBX</li></ul>
+            <a class="more" href="tools/rig-a-character/">Rig your character <span aria-hidden="true">→</span></a>
+          </article>
+          <article>
+            <h3>Animate your character</h3>
+            <p>Drop in your rigged character, pick from Ara’s 261 animations and props, and download it for Unity, Unreal, Godot or Blender.</p>
+            <ul class="marks"><li class="fmt">GLB</li><li class="fmt">FBX</li></ul>
+            <a class="more" href="tools/animate-your-character/">Animate your character <span aria-hidden="true">→</span></a>
+          </article>
+          <article>
+            <h3>Retarget animations</h3>
+            <p>Put Mixamo, motion capture and glTF animations on your own rigged character, or on one of Ara’s.</p>
+            <ul class="marks"><li>Mixamo</li><li>Motion capture</li></ul>
+            <ul class="marks"><li class="fmt">FBX</li><li class="fmt">glTF</li><li class="fmt">BVH</li></ul>
+            <a class="more" href="tools/retarget-animations/">Retarget animations <span aria-hidden="true">→</span></a>
+          </article>
+          <article>
+            <h3>Text to speech</h3>
+            <p>Type a line, pick one of Ara’s 10 voices in any of 31 languages, and download it for a video, a game or a lesson. No account or key.</p>
+            <ul class="marks"><li class="fmt">MP3</li><li class="fmt">WAV</li></ul>
+            <a class="more" href="tools/text-to-speech/">Text to speech <span aria-hidden="true">→</span></a>
+          </article>
+        </div>
+      </section>
+
+      <!-- 07 Ask Ara -->
+      <section id="ai" class="chapter">
+        <header class="chapter-head reveal">
+          <p class="index"><span>07</span>Ask</p>
+          <h2>Ask Ara. Bring your own AI and voices.</h2>
+          <p class="chapter-lede">Connect your own Gemini, Claude, OpenAI or ElevenLabs account and Ara writes, voices and scores inside the apps. You pay the provider directly, usually a few cents, and your keys never leave your browser. Gemini’s free allowance is enough to start.</p>
+          <p class="more-row"><a class="more" href="studio/">Try it in Studio <span aria-hidden="true">→</span></a><a class="more more-quiet" href="docs/keys/">Your own AI and voices</a></p>
+        </header>
+        <figure class="chapter-media reveal">
+          <div class="frame"><img src="/media/ask-ara.jpg" alt="Ara Studio with Ask Ara open: asked for two old friends meeting at a street café, Ara has built the film, with an Undo button" width="2000" height="1250" loading="lazy" /></div>
+        </figure>
+        <dl class="specs stagger">
+          <div><dt>Ask Ara</dt><dd>A chat in the builder, Studio and Play that knows what you’re making, answers how-to questions and builds what you describe, with Undo.</dd></div>
+          <div><dt>Assist writes it</dt><dd>Describe a character, film or game. Ara writes it, checks it and fixes its own mistakes before you build.</dd></div>
+          <div><dt>Natural voices</dt><dd>Gemini’s 30 voices and your ElevenLabs voices, your own clones included, directed line by line: whispered, shouting, out of breath.</dd></div>
+          <div><dt>Sounds on demand</dt><dd>Describe a sound, such as a helicopter landing on gravel, and drop it on the timeline.</dd></div>
+          <div><dt>Music for your film</dt><dd>Compose a score from a description, made at the length of your film.</dd></div>
+          <div><dt>Your keys stay yours</dt><dd>Kept only in your browser and sent straight to the provider. Ara never sees them.</dd></div>
+          <div><dt>Five providers</dt><dd>Google Gemini, Anthropic Claude, OpenAI, OpenRouter and ElevenLabs. Paste a key and Ara recognises it.</dd></div>
+          <div><dt>No key needed</dt><dd>Without one, copy Assist’s guide into ChatGPT, Claude or Gemini and paste the reply back.</dd></div>
+        </dl>
+      </section>
+
+      <!-- 08 Develop -->
+      <section id="developers" class="chapter dev">
+        <header class="chapter-head reveal">
+          <p class="index"><span>08</span>Develop</p>
+          <h2>Characters in your code, your pages and your AI assistant.</h2>
+          <p class="chapter-lede">One free npm package: a three.js library, a one-tag embed, a command-line tool and an MCP server. Characters build on your users’ devices or your own machine, with no server to run.</p>
+          <p class="more-row"><a class="more" href="developers/">Ara for Developers <span aria-hidden="true">→</span></a><a class="more more-quiet" href="developers/#playground">Playground</a></p>
+        </header>
+        <div class="devx reveal" data-tab="library">
+          <div class="devx-tabs" role="tablist" aria-label="Ways to use Ara in code">
+            <button type="button" role="tab" id="devx-tab-library" data-tab="library" aria-selected="true" aria-controls="devx-panel"><b>Library</b><span>three.js characters in your app or game</span></button>
+            <button type="button" role="tab" id="devx-tab-embed" data-tab="embed" aria-selected="false" aria-controls="devx-panel" tabindex="-1"><b>Embed</b><span>One tag on any web page</span></button>
+            <button type="button" role="tab" id="devx-tab-cli" data-tab="cli" aria-selected="false" aria-controls="devx-panel" tabindex="-1"><b>Command line</b><span>GLB, FBX and OBJ for any engine</span></button>
+            <button type="button" role="tab" id="devx-tab-mcp" data-tab="mcp" aria-selected="false" aria-controls="devx-panel" tabindex="-1"><b>AI assistants</b><span>Ask Claude, Cursor or VS Code</span></button>
+          </div>
+          <div class="devx-stage" id="devx-panel" role="tabpanel" aria-labelledby="devx-tab-library">
+            <div class="devx-code">
+              <div class="devx-bar"><span id="devx-file">main.js</span><button type="button" class="devx-copy" id="devx-copy">Copy</button></div>
+              <pre><code id="devx-code"></code></pre>
+            </div>
+            <div class="devx-preview">
+              <ara-character id="devx-character" preset="The Soldier" animation="rifle_idle" weapon="rifle" detail="low"></ara-character>
+              <p class="devx-caption" id="devx-caption">Live: the character this code makes.</p>
+            </div>
+          </div>
+        </div>
+        <div class="devx-foot reveal">
+          <code class="install"><span aria-hidden="true">$</span> npm install ara3d</code>
+          <nav aria-label="Developer guides"><a href="docs/library/">Library</a><a href="docs/embed/">Embed</a><a href="docs/cli/">Command line</a><a href="docs/mcp/">MCP</a><a href="developers/#templates">Templates</a><a href="https://github.com/olatunde85/3d-gen/tree/main/examples/godot-starter">Godot starter</a><a href="https://www.npmjs.com/package/ara3d">npm package</a></nav>
+        </div>
+      </section>
+
+      <!-- Why -->
+      <section id="why" class="chapter">
+        <header class="chapter-head reveal">
+          <h2>Online generators rent you characters. <span class="grad">This one is yours.</span></h2>
+        </header>
+        <div class="compare reveal" role="table" aria-label="Online platforms compared with Ara 3D Gen">
+          <div class="row head" role="row"><span role="columnheader"></span><span role="columnheader">Online platforms</span><span role="columnheader">Ara 3D Gen</span></div>
+          <div class="row" role="row"><span role="rowheader">Cost</span><span>Subscriptions, credits or per-export fees</span><span>Free and open source</span></div>
+          <div class="row" role="row"><span role="rowheader">Limits</span><span>Monthly export or generation caps</span><span>Unlimited</span></div>
+          <div class="row" role="row"><span role="rowheader">Privacy</span><span>Your work lives on their servers</span><span>Runs on your machine</span></div>
+          <div class="row" role="row"><span role="rowheader">Offline</span><span>Needs a connection</span><span>Works offline when self-hosted</span></div>
+          <div class="row" role="row"><span role="rowheader">Automation</span><span>Web UI, sometimes a paid API</span><span>Library, CLI and MCP server</span></div>
+          <div class="row" role="row"><span role="rowheader">Ownership</span><span>Licence terms can change</span><span>Commercial use allowed</span></div>
+          <div class="row" role="row"><span role="rowheader">Customising</span><span>What the vendor ships</span><span>Fork it: add garments, hair, animations</span></div>
+        </div>
+      </section>
+
+      <!-- Who and tools -->
+      <section class="chapter audience">
+        <header class="chapter-head reveal"><h2>From indie games to research labs.</h2></header>
+        <dl class="specs specs-5 stagger">
+          <div><dt>Game developers</dt><dd>NPCs, crowds and prototype heroes for Unity, Unreal, Godot or the web.</dd></div>
+          <div><dt>Animators and previs</dt><dd>Rigged bodies to pose, animate and block out scenes.</dd></div>
+          <div><dt>XR and simulation</dt><dd>Diverse avatars for training, digital twins and virtual worlds.</dd></div>
+          <div><dt>Educators and students</dt><dd>Rigging, animation and engines, with a real pipeline.</dd></div>
+          <div><dt>Researchers</dt><dd>Synthetic, diverse humans for computer-vision datasets.</dd></div>
+        </dl>
+        <div class="tools reveal">
+          <span>Works with</span>
+          <ul><li><i class="logo" style="--logo:url(/logos/unity.svg)" aria-hidden="true"></i>Unity</li><li><i class="logo" style="--logo:url(/logos/unrealengine.svg)" aria-hidden="true"></i>Unreal Engine</li><li><i class="logo" style="--logo:url(/logos/godotengine.svg)" aria-hidden="true"></i>Godot</li><li><i class="logo" style="--logo:url(/logos/blender.svg)" aria-hidden="true"></i>Blender</li><li><i class="logo" style="--logo:url(/logos/threedotjs.svg)" aria-hidden="true"></i>three.js</li><li><i class="logo" style="--logo:url(/logos/babylondotjs.svg)" aria-hidden="true"></i>Babylon.js</li><li><i class="logo" style="--logo:url(/logos/playcanvas.svg)" aria-hidden="true"></i>PlayCanvas</li><li>Mixamo</li></ul>
+        </div>
+      </section>
+
+      <!-- Get started -->
+      <section id="start" class="start">
+        <div class="start-copy reveal">
+          <h2>Your first character is a minute away.</h2>
+          <p>Everything for making characters by hand is in the online builder. Self-host it for batch generation, offline use and your own garments, hair and animations, on Windows, macOS or Linux.</p>
+          <div class="cta">
+            <a class="btn btn-primary" href="app/">Open the builder</a>
+            <a class="btn btn-ghost" href="https://github.com/olatunde85/3d-gen">View on GitHub</a>
+          </div>
+        </div>
+        <pre class="terminal reveal" aria-label="Install commands"><code><span class="c"># run the whole site on your machine</span>
+git clone --depth 1 https://github.com/olatunde85/3d-gen.git
+cd 3d-gen
+npm install
+npm run setup-assets
+npm run dev</code></pre>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-brand">
+        <a class="brand" href="./"><span class="brand-mark">Ara</span> <span class="brand-sub">3D Gen</span></a>
+        <p><i>Ara</i> is Yoruba for “body”.</p>
+      </div>
+      <nav class="footer-cols" aria-label="Footer">
+        <div><h3>Make</h3><a href="app/">Builder</a><a href="characters/">Characters</a><a href="sets/">Sets</a><a href="studio/">Studio</a><a href="play/">Play</a><a href="educate/">Educate</a></div>
+        <div><h3>Guides</h3><a href="docs/">Docs</a><a href="docs/studio/">Studio</a><a href="docs/play/">Play</a><a href="docs/educate/">Educate</a><a href="docs/import-characters/">Your own characters</a><a href="docs/keys/">Your own AI and voices</a><a href="docs/hosting-games/">Hosting your game</a></div>
+        <div><h3>Develop</h3><a href="developers/">Developers</a><a href="built-with/">Built with Ara</a><a href="docs/library/">Library</a><a href="docs/embed/">Embed</a><a href="docs/cli/">Command line</a><a href="docs/mcp/">MCP</a><a href="developers/#templates">Templates</a><a href="https://www.npmjs.com/package/ara3d">npm package</a></div>
+        <div><h3>Tools</h3><a href="tools/animate-your-character/">Animate your character</a><a href="tools/retarget-animations/">Retarget animations</a><a href="tools/rig-a-character/">Rig your character</a><a href="tools/text-to-speech/">Text to speech</a></div>
+        <div><h3>Project</h3><a href="https://github.com/olatunde85/3d-gen">GitHub</a><a href="terms/">Terms</a><a href="privacy/">Privacy</a><a href="privacy/#cookies">Cookies</a></div>
+      </nav>
+      <p class="footer-credits">Code: MIT · Character data: CC0 (MakeHuman) · Motion capture: <a href="http://mocap.cs.cmu.edu">CMU Graphics Lab</a> · Your exports are yours.</p>
+    </footer>
+
+    <dialog class="video-modal" aria-label="Video">
+      <button class="close" type="button" aria-label="Close video">✕</button>
+      <video controls playsinline preload="none" poster="/media/ara-studio-reel-poster.jpg"></video>
+    </dialog>
+
+    <script type="module" src="/src/landing/landing.ts"></script>
+  </body>
+</html>

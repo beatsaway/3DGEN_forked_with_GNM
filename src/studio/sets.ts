@@ -1,0 +1,106 @@
+/** Lazy set recipes share original geometry and release resources when the location changes. */
+import { hasLessonRoom, lessonRoom } from './sets/lesson-rooms';
+import * as THREE from 'three';
+import { sceneById,isImportedSet,isOutdoorScene, type SetId, type SceneDefinition } from './catalog';
+import {extendOutdoor} from './sets/outdoor-extension';
+import { SetBuilder, type Seat } from './sets/builder';
+import { createVenueSet, isVenueSet } from './sets/venues';
+import type { Baked } from './set-files';
+import { loadedSet } from './set-store';
+export interface StudioSet { group: THREE.Group; background: string; floor: string; key: string; fill: string; exposure: number; seats: Seat[]; /** An imported set's baked lighting (see set-files.ts). */ baked?: Baked }
+export type { Seat };
+const HALF_TURN = Math.PI, LEFT = Math.PI / 2, RIGHT = -Math.PI / 2;
+function office(b: SetBuilder, s: SceneDefinition) {
+  const night = s.mood === 'night';
+  b.room(night ? '#404850' : '#c5c1b6', '#aaa596', [-4, 3]);
+  // A private office (the family's default for custom sets): the desk faces the room; visitors face the desk.
+  b.workstation(-2.6, -3.6, 0, '#6b4b33', '#2f2a28', '#4f7286'); b.chair(-3.2, -2.3, '#7a6a58', HALF_TURN); b.chair(-2.0, -2.3, '#7a6a58', HALF_TURN);
+  b.rug(-2.6, -3, 3.6, 2.8, '#7b6a5a', '#5d4f42'); b.bookshelf(5.75, -2.5, 2.4, 2.2, RIGHT);
+  b.sofa(3.0, -4.6, '#63736f'); b.table(3.0, -3.4, '#a48e6d', 1.2, 0.6, 0.42); b.art(-5.95, 2, -2.5, 1.4, 1, 7, LEFT); b.lamp(4.6, -4.7);
+  b.clock(0.4, 2.9, -5.44);
+  b.plant(-4.7, -4.6, 1.7); b.plant(4.7, -4.6, 1.5);
+}
+function bedroom(b: SetBuilder, s: SceneDefinition) {
+  const night = s.mood === 'night';
+  b.room(night ? '#82756e' : '#c7b9a5', '#aa9479', [3]);
+  b.box([2.1, 0.35, 2.7], [-2.8, 0.2, -2.3], '#7d695a'); b.box([2.05, 0.25, 2.65], [-2.8, 0.49, -2.3], '#e5ded0');
+  b.box([2.04, 0.09, 1.85], [-2.8, 0.65, -1.9], night ? '#71808a' : '#aeb7a5'); b.box([2.2, 1.3, 0.12], [-2.8, 0.65, -3.8], '#867a6c');
+  for (const x of [-3.3, -2.3]) b.box([0.75, 0.18, 0.48], [x, 0.73, -3.25], '#eee6d5');
+  for (const x of [-4.3, -1.3]) { b.box([0.6, 0.52, 0.5], [x, 0.26, -3.3], '#9e8b72'); b.lamp(x, -3.3, 1.04); }
+  b.art(-2.8, 2.2, -5.44, 1.5, 0.75, 11); b.rug(-2.2, -1.2, 3.2, 2, night ? '#6f6a73' : '#c0b2a0', '#8f8070');
+  b.box([1.6, 1.0, 0.55], [3, 0.5, -5.1], '#a3957c'); b.box([0.9, 1.1, 0.03], [3, 1.7, -5.36], night ? '#4d5b66' : '#b9cbd0', 0.1, 0.4);
+  b.armchair(4.2, -2.0, '#8c7f72', -0.7); b.plant(5.2, -4.5);
+}
+function lounge(b: SetBuilder) {
+  b.room('#c8c2b4', '#aaa08d', [-4, 3]);
+  // A living room: the sofa and armchair face the TV; the camera looks over the sofa.
+  b.tv(2.6, -5.0, 0, '#41708a'); b.art(-0.4, 1.9, -5.44, 1.2, 0.8, 2);
+  b.sofa(2.6, -2.3, '#697b75', HALF_TURN); b.table(2.6, -3.55, '#a48e6d', 1.2, 0.6, 0.42); b.plate(2.4, 0.42, -3.5);
+  b.armchair(-0.9, -3.9, '#8e7e66', 1.9); b.rug(2, -3.3, 5, 3.4, '#b59f86');
+  b.bookshelf(-5.75, -2, 2.4, 2.2, LEFT); b.lamp(-4.4, -4.6); b.box([0.5, 0.5, 0.5], [4.1, 0.25, -2.3], '#6b5440'); b.lamp(4.1, -2.3, 0.95);
+  b.plant(5.2, -4.6, 1.8);
+}
+function coast(b: SetBuilder, s: SceneDefinition) {
+  b.floor(s.family === 'beach' ? '#c9bb9d' : '#c4bcaa');
+  if (s.family === 'beach') { b.water(-163.5, 600, 320, s.mood === 'sunset' ? '#8bafad' : '#4a9eaa'); for (const [x, z] of [[-5, -3], [5, -6], [-8, -10], [8, -13]]) b.palm(x, z); b.parasol(-3.5, -1.5, '#dbc7a0'); b.box([0.85, 0.08, 2.1], [-3.7, 0.12, 0.4], '#a5b9b1'); }
+  else {
+    b.box([11.5, 0.14, 6.5], [0, -0.05, -6.6], '#d8d4c3'); b.water(-6.6, 10.8, 5.8, '#54b4bd');
+    for (const x of [-5.7, 5.7]) { b.box([0.18, 0.1, 6.5], [x, 0.025, -6.6], '#e5decc'); b.palm(x + (x < 0 ? -1 : 1), -6, 5); }
+    for (const x of [-4, 4]) { b.parasol(x, -0.8, '#d6c6a6'); b.box([0.8, 0.15, 1.9], [x, 0.3, 1.2], '#9b8a70'); b.box([0.72, 0.08, 1.75], [x, 0.42, 1.2], '#e2dfd2'); b.seat(x, 0.46, 1.55); b.box([0.55, 0.06, 0.4], [x, 0.5, 0.6], '#c4dbd6'); }
+  }
+}
+function garden(b: SetBuilder) {
+  b.floor('#aaa992');
+  for (const [x, z] of [[-6, -6], [6, -5], [-9, -12], [9, -10], [0, -16]]) b.tree(x, z, 4.5 + Math.abs(x) * 0.15);
+}
+function restaurant(b: SetBuilder, _s: SceneDefinition) {
+  b.room('#b8a78e', '#a49b89');
+  for (const x of [-3.4, 3.4]) { b.table(x, -2.3, '#9e8663', 1.4, 0.9); b.chair(x, -3.05, '#6c7e70'); b.chair(x, -1.45, '#6c7e70', Math.PI); b.plate(x - 0.2, 0.78, -2.6); b.plate(x + 0.1, 0.78, -2.0); b.pendant(x, -2.3, 2.3); }
+  for (const x of [-5, 5]) b.plant(x, -4.4, 1.7);
+}
+function urban(b: SetBuilder, s: SceneDefinition) {
+  b.floor(s.family === 'warehouse' ? '#96988e' : '#a5a89e');
+  if (s.family === 'transit') {
+    b.wall(20, 4, [0, 2, -6], '#a3ada8'); for (const x of [-4.5, 4.5]) { b.box([2.5, 0.15, 0.6], [x, 0.5, -3], '#68777b'); b.box([2.5, 0.5, 0.09], [x, 0.8, -3.25], '#68777b'); for (const dx of [-0.75, 0, 0.75]) b.seat(x + dx, 0.575, -2.95); }
+    b.label('CENTRAL  ·  PLATFORM 02', [0, 2.65, -5.88], 4);
+    for (let i = -4; i <= 4; i++) b.box([0.03, 3.5, 0.03], [i * 2, 1.75, -5.9], '#d1d4c7');
+  } else if (s.family === 'warehouse') {
+    for (const x of [-5, 5]) for (const z of [-7, 1, 8]) { b.box([0.45, 4, 0.45], [x, 2, z], '#777f79'); b.box([10.5, 0.3, 0.4], [0, 4, z], '#747c76'); }
+    { for (const x of [-3.3, 3.3]) b.box([0.1, 0.015, 14], [x, 0, 0], '#c4b26e'); b.label('LEVEL 02  ·  EXIT →', [0, 2.6, -6.5], 3.8); }
+  } else {
+    b.skyline();
+    { b.box([20, 0.9, 0.25], [0, 0.45, -7], '#919387'); for (const x of [-3.6, 3.6]) { b.box([1.3, 1.2, 1.4], [x, 0.6, -3.5], '#8f9893'); b.cylinder(0.35, 0.5, [x, 1.45, -3.5], '#7b8580'); }
+      b.box([2.2, 2.4, 1.6], [0, 1.2, -5.6], '#8a8a80'); b.box([0.9, 1.9, 0.04], [0, 0.95, -4.79], '#5c5f5c'); }
+  }
+}
+function studio(b: SetBuilder) {
+  b.room('#b3b0a4','#8d8e87');
+}
+export function createSet(id: SetId, options:{compact?:boolean;lesson?:boolean}={}): StudioSet {
+  // Imported sets are files, loaded first (see set-store's loadSet); Studio's own are built in code.
+  if (isImportedSet(id)) { const set = loadedSet(id); if (!set) throw Error(`The ${id} set hasn't loaded yet.`); return set; }
+  // A lesson keeps its own layout of the rooms lessons use (see lesson-rooms.ts), even where the set is a venue.
+  if (isVenueSet(id) && !(options.lesson && hasLessonRoom(id))) return createVenueSet(id, options);
+
+  const s = sceneById.get(id); if (!s) throw new Error('Unknown scene.');
+  const surface = s.family==='bedroom'||s.family==='lounge'||s.family==='yacht'?'wood':s.family==='beach'?'sand':s.family==='landscape'||s.family==='garden'?'grass':'stone';
+  const b = new SetBuilder(s.mood,surface);b.lesson=!!options.lesson;
+  const builders = { studio, office, bedroom, lounge, beach: coast, pool: coast, garden, street: urban, transit: urban, warehouse: urban, restaurant };
+  // Lessons have their own layout of the rooms they use (see lesson-rooms.ts).
+  if(b.lesson&&hasLessonRoom(id))lessonRoom(b,id);else{const build=builders[s.family as keyof typeof builders];if(!build)throw Error('Missing scene recipe.');build(b,s);}b.group.name=id;
+  if(isOutdoorScene(id)&&!b.group.userData.performanceBounds)extendOutdoor(b,s);
+  if(s.mood==='sunset'&&['beach','pool','landscape','yacht','garden'].includes(s.family)){const sun=b.ball([8,8,8],[-120,58,-460],'#efc995'),material=b.material('#efc995',1,0,1);material.fog=false;sun.material=material;sun.castShadow=false;}
+  if(options.compact!==false)b.compact();
+  const night = s.mood === 'night', sunset = s.mood === 'sunset';
+  return { group: b.group, seats: b.seats, background: night ? '#27313e' : sunset ? '#c8b49c' : '#afc5cb', floor: '#b2aa96',
+    key: night ? '#e8d2b4' : sunset ? '#ffdfad' : '#fff3de', fill: night ? '#9db7d4' : '#d4e7ef', exposure: night ? 0.95 : 1.06 };
+}
+/** Frees a set on the GPU (its geometry, materials and textures) and takes it out of the scene. */
+export function disposeSet(group: THREE.Group) {
+  const geometries = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>(), textures = new Set<THREE.Texture>();
+  group.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; geometries.add(m.geometry);
+    for (const mat of Array.isArray(m.material) ? m.material : [m.material]) { materials.add(mat); for (const value of Object.values(mat)) if (value instanceof THREE.Texture) textures.add(value); } });
+  // Freed on the GPU. An imported set keeps its model and lightmaps in memory, and the venues' painted surfaces and
+  // screens stay cached for the page: three uploads them again if they come back, so nothing is read or painted twice.
+  geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); textures.forEach(t => t.dispose()); group.removeFromParent();
+}

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>3D Character Creator | Ara 3D Gen</title>
+    <meta name="description" content="Make a realistic 3D character in your browser: body, clothes, hair, tattoos, weapons and animations. Export rigged GLB, FBX or OBJ free." />
+    <link rel="canonical" href="https://ara3dgen.com/app/" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <meta name="theme-color" content="#16181d" />
+    <!-- Link previews for shared characters (links point here). -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Ara 3D Gen" />
+    <meta property="og:title" content="I made a 3D character on Ara 3D Gen. Make yours free." />
+    <meta property="og:description" content="Open this link to see the character, tweak it and export it rigged and animated for any game engine." />
+    <meta property="og:image" content="https://ara3dgen.com/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="I made a 3D character on Ara 3D Gen. Make yours free." />
+    <meta name="twitter:description" content="Open this link to see the character, tweak it and export it rigged and animated for any game engine." />
+    <meta name="twitter:image" content="https://ara3dgen.com/og.jpg" />
+    <link rel="stylesheet" href="/src/app/style.css" />
+  </head>
+  <body>
+    <aside id="panel" aria-label="Character editor">
+      <div id="sheet-heading">
+        <div class="sheet-toolbar"><button id="sheet-handle" type="button" aria-controls="panel-scroll" aria-expanded="false"><span class="sheet-grip" aria-hidden="true"></span><span id="sheet-handle-label">Edit character</span><span class="sheet-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m7 14 5-5 5 5" /></svg></span></button><button id="mobile-actions" type="button" title="Character actions" aria-label="Character actions" aria-haspopup="menu" aria-expanded="false" aria-controls="mobile-action-menu"><span id="mobile-actions-label" class="sr-only">Actions</span><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div>
+        <p id="sheet-summary"></p><p id="sheet-file-status" role="status"></p>
+      </div>
+      <div id="panel-scroll">
+      <header>
+        <h1><a class="brand" href="../" title="Ara 3D Gen home">Ara <em class="brand-sub">3D Gen</em></a> <span>realistic humans</span> <a class="hdr-docs" href="../docs/" title="Documentation">Docs</a></h1>
+        <div class="row detailed-only">
+          <select id="preset"></select>
+          <button id="randomize" title="Random character">🎲 Randomize</button>
+        </div>
+        <div class="row detailed-only">
+          <label class="grow">Name <input id="name" type="text" /></label>
+          <label>Seed <input id="seed" type="number" min="0" step="1" /></label>
+        </div>
+        <div class="character-files" role="group" aria-label="Character settings"><button id="save-character" title="Download this character’s editable settings">Save character</button><button id="open-character" title="Open saved character settings, or a rigged character model (GLB, glTF, VRM or FBX)">Open character</button><input id="character-settings-file" type="file" accept=".json,application/json,.glb,.gltf,.vrm,.fbx,.bin,.png,.jpg,.jpeg,.webp,.tga" multiple hidden /></div><p id="character-file-status" class="hint" role="status"></p>
+        <button id="character-assist-btn" title="Create a character with a JSON from your AI assistant">LLM Assist <span>Build from a description ↗</span></button>
+      </header>
+      <div id="controls"></div>
+      </div>
+    </aside>
+    <main>
+      <canvas id="viewport"></canvas>
+      <div id="loading"><span class="spin"></span><span id="loading-text">Loading character assets…</span></div>
+      <div id="busy-bar"></div>
+      <div id="view-hud"><div id="stats"></div>
+      <div id="status" aria-live="polite"><span class="spin"></span><span id="status-text"></span></div>
+      <div id="view-tools">
+        <button id="gnm-go-live" type="button" title="Start real-time webcam mocap with GNM" aria-pressed="false"><span class="gnm-live-dot"></span> Go Live</button>
+        <button id="gnm-toggle" type="button" title="Animate this character with GNM and the webcam" aria-controls="gnm-panel" aria-expanded="false"><span class="gnm-live-dot"></span> GNM Face</button>
+        <label><input type="checkbox" id="wireframe" /> Wireframe</label>
+        <label><input type="checkbox" id="skeleton" /> Skeleton</label>
+        <label><input type="checkbox" id="face" /> Face close-up</label>
+      </div><ara-account class="hud-account"></ara-account></div>
+      <section id="gnm-panel" aria-label="GNM face and real-time mocap" hidden>
+        <header class="gnm-head">
+          <div>
+            <span class="gnm-eyebrow">GNM FACE ENGINE · LOCAL</span>
+            <strong>Mocap, <em>in your browser.</em></strong>
+          </div>
+          <button id="gnm-close" class="gnm-icon-btn" type="button" aria-label="Close GNM Face panel">×</button>
+        </header>
+        <div class="gnm-capture">
+          <video id="gnm-video" playsinline muted></video>
+          <canvas id="gnm-webcam-overlay" width="300" height="225" aria-hidden="true"></canvas>
+          <div class="gnm-capture-empty" id="gnm-capture-empty"><span>CAMERA OFF</span><small>Start your camera or use a performance below.</small></div>
+          <div class="gnm-capture-tag" id="gnm-capture-tag">GNM · idle</div>
+        </div>
+        <div class="gnm-stats-row">
+          <div><span>Tracker</span><strong id="gnm-tracker-stat">Not loaded</strong></div>
+          <div><span>GNM source head</span><strong id="gnm-source-stat">0.0 mm <small>RMS</small></strong></div>
+          <div><span>Character targets</span><strong id="gnm-target-stat">—</strong></div>
+        </div>
+        <div class="gnm-action-row">
+          <button id="gnm-camera" class="gnm-primary" type="button">Go Live</button>
+          <button id="gnm-demo" type="button">Demo loop</button>
+          <button id="gnm-stop" type="button">Stop</button>
+        </div>
+        <div id="gnm-status" role="status">Loading GNM face mapping…</div>
+        <div class="gnm-options-row">
+          <label><input id="gnm-mirror" type="checkbox" checked /> Mirror</label>
+          <label><input id="gnm-head" type="checkbox" checked /> Follow head</label>
+          <button id="gnm-faceview" type="button" title="Toggle the close-up camera">Face close-up</button>
+        </div>
+        <label class="gnm-gain-row" for="gnm-gain"><span>Expression gain</span><input id="gnm-gain" type="range" min="0.5" max="1.7" step="0.01" value="1.15" /><output id="gnm-gain-out">1.15×</output></label>
+        <div class="gnm-divider"><span>GNM semantic signal</span><span id="gnm-phi-count">0/21 φ active</span></div>
+        <div class="gnm-semantic" id="gnm-semantic"></div>
+        <div class="gnm-divider"><span>Quick performances</span><span>same GNM path</span></div>
+        <div class="gnm-preset-grid" id="gnm-presets"></div>
+        <p class="gnm-note">52 camera scores → GNM's 21 <b>φ</b> components → 12 semantic classes → this character's MakeHuman-style face targets. Facial motion only; your body animation keeps playing underneath.</p>
+      </section>
+      <div id="anim-bar"></div>
+      <div id="export-panel" hidden></div>
+      <div id="export">
+        <button id="export-summary" title="Choose what to export">📦 <span id="export-summary-text">Export</span> ▾</button>
+        <button id="export-go" class="primary">⬇ Download</button>
+        <button id="studio-btn" title="Make a short film with this character">▻ Studio</button>
+        <button id="share-btn" title="Share this character">↗ Share</button>
+      </div>
+    </main>
+    <script type="module" src="/src/app/main.ts"></script>
+  </body>
+</html>

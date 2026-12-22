@@ -1,0 +1,25 @@
+Ara Studio optional local speech generation
+
+The inference implementation follows Supertone's MIT-licensed Web example:
+Copyright (c) 2025 Supertone Inc. See SUPERTONIC-MIT.txt.
+https://github.com/supertone-oss-archive/supertonic/blob/main/web/helper.js
+
+ONNX Runtime Web 1.31.1, Microsoft Corporation, MIT licence.
+See ONNXRUNTIME-LICENSE.txt and ONNXRUNTIME-NOTICES.txt.
+https://github.com/microsoft/onnxruntime/tree/v1.31.1
+
+The Supertonic 3 model and voice styles are downloaded only when a line is
+voiced. Ara serves its own copy from media/voices/supertonic-3/.
+Model provider: Supertone Inc.
+Model licence: OpenRAIL-M. See MODEL-LICENSE.txt, including use restrictions.
+Model revision: 3cadd1ee6394adea1bd021217a0e650ede09a323
+https://huggingface.co/Supertone/supertonic-3/tree/3cadd1ee6394adea1bd021217a0e650ede09a323
+Changed for Ara: the weights of text_encoder, vector_estimator and vocoder are
+stored as 16-bit floats (turned back into 32-bit as each model loads), and the
+larger files are split into parts of 24 MiB that Ara joins in the browser.
+See media/voices/supertonic-3/NOTICE.
+
+Model hosting can be changed with VITE_STUDIO_TTS_MODEL_URL at build time.
+The selected host receives model-file requests. Dialogue inference runs in a
+browser worker on the user's device; Ara does not upload the script to it.
+Native device read-through uses the browser/OS voice service separately.
