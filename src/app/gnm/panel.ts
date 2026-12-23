@@ -13,7 +13,7 @@ import type { Ctx } from '../ui/context';
 import { LIVE_CAMERA_VIEWS, DEFAULT_LIVE_VIEW } from '../viewer';
 import {
   DEMO_PERFORMANCES, SEMANTIC, SEMANTIC_SHORT, clamp, decodeSemantic,
-  gnmExpression, gnmFaceWeights, type ShapeWeights,
+  gnmExpression, gnmFaceWeights, gnmLiveBrowWeights, LIVE_BROW_SHAPES, type ShapeWeights,
 } from './mapping';
 import { GnmHeadTheatre } from './solver';
 import { FaceMocap, eulerFromMatrix, type FaceFrame } from './tracker';
@@ -118,6 +118,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
   const phi = new Float32Array(21);
   const smoothPhi = new Float32Array(21);
   const semantic = new Float32Array(12);
+  const browSmooth: Record<string, number> = Object.fromEntries(LIVE_BROW_SHAPES.map((name) => [name, 0]));
   let faceWeights: Float32Array = new Float32Array(0);
   let activeTargets = 0, activePhi = 0;
   let pose: HeadPose = { ...ZERO_POSE };
@@ -889,7 +890,21 @@ export function gnmMocapPanel(ctx: Ctx): void {
     const names = faceNames.length ? faceNames : getFaceNames();
     if (names !== faceNames) faceNames = names;
     if (faceWeights.length !== faceNames.length) faceWeights = new Float32Array(faceNames.length);
-    faceWeights = gnmFaceWeights(smoothPhi, faceNames, semantic);
+    const liveInput = source === 'camera' || source === 'manual';
+    faceWeights = gnmFaceWeights(smoothPhi, faceNames, semantic, !liveInput);
+    if (liveInput) {
+      // GNM's compact 21-D projection loses outer-brow and brow-down detail. Live input
+      // therefore writes the five MakeHuman brow targets from the raw tracker scores.
+      const browTargets = gnmLiveBrowWeights(bs, useMirror, gain);
+      const browAlpha = 1 - Math.exp(-dt * 16);
+      for (const name of LIVE_BROW_SHAPES) {
+        const index = faceNames.indexOf(name); if (index < 0) continue;
+        browSmooth[name] += ((browTargets[name] ?? 0) - browSmooth[name]) * browAlpha;
+        faceWeights[index] = browSmooth[name];
+      }
+    } else {
+      for (const name of LIVE_BROW_SHAPES) browSmooth[name] = 0;
+    }
     activeTargets = 0; for (let i = 0; i < faceWeights.length; i++) if (faceWeights[i] > 0.008) activeTargets++;
     const hasHead = Math.abs(pose.pitch) + Math.abs(pose.yaw) + Math.abs(pose.roll) > 0.03;
     ctx.viewer.setFaceOverride(faceNames.length ? faceWeights : null, hasHead ? { pitch: pose.pitch * DEG, yaw: pose.yaw * DEG, roll: pose.roll * DEG } : null);

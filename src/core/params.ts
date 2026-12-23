@@ -199,6 +199,83 @@ export const FIRST_VISIT_CHARACTER = 'The Beach Boss';
 
 export const PRESETS: Record<string, Partial<HumanParams>> = {
   // Newest characters first.
+  // Player-made character from a shared builder link.
+  'The Night Out': {
+    "seed": 934464,
+    "gender": 0.8632460513268597,
+    "age": 0.5769230769230769,
+    "muscle": 0.4012526568956673,
+    "weight": 0.3919495146954432,
+    "height": 0.677137590548955,
+    "proportions": 0.7826700069475919,
+    "african": 0.0020326791338401602,
+    "asian": 0.15582816840255173,
+    "caucasian": 0.842139152463608,
+    "breastSize": 0.5437197554390878,
+    "breastFirmness": 0.7721709145233036,
+    "modifiers": {
+      "mouth/mouth-lowerlip-volume": 0.3332200677599758,
+      "ears/ear-scale-vert:decr|incr": -0.276451396511402,
+      "chin/chin-height": 0.4297550644609146,
+      "chin/chin-bones": -0.14411841002292933,
+      "eyes/eye-epicanthus": 0.042230931227095425,
+      "forehead/forehead-trans": 0.32089722277596594,
+      "cheek/cheek-inner:decr|incr": 0.46263042240170765,
+      "eyes/eye-push2": -0.03251103542279452,
+      "chin/chin-prognathism": 0.12394509069854395,
+      "eyes/eye-bag-height:decr|incr": -0.28118509700288996,
+      "eyes/eye-epicanthus:in|out": -0.19876363060902805,
+      "neck/neck-scale-horiz": -0.05575455342186615,
+      "nose/nose-point-width": 0.351204017107375,
+      "head/head-invertedtriangular": 0.20560666534584016,
+      "nose/nose-width1": 0.3689351983601228,
+      "eyes/eye-push2:in|out": -0.14825593773275614,
+      "head/head-rectangular": 0.2786223255097866
+    },
+    "eyes": "darkbrown",
+    "eyebrows": "eyebrow004",
+    "hair": "waves",
+    "hairTint": "#2e2019",
+    "hairColor": "#2e2019",
+    "beardColor": "#2e2019",
+    "tattoos": [
+      "chest"
+    ],
+    "earrings": "studs",
+    "earringMetal": "silver",
+    "garmentStyles": {
+      "uniform_camp_shirt": {
+        "pattern": "solid",
+        "color": "#f6f6f3",
+        "color2": "#c9a54a"
+      },
+      "suit_trousers": {
+        "pattern": "suiting",
+        "color": "#1b2433",
+        "color2": "#1b2433"
+      },
+      "oxfords": {
+        "pattern": "patent",
+        "color": "#111215"
+      },
+      "fatigue_shirt": {
+        "pattern": "solid",
+        "color": "#2a6f73",
+        "color2": "#5a2f7a"
+      },
+      "resort_shorts": {
+        "pattern": "solid",
+        "color": "#3a3d42",
+        "color2": "#2f3236"
+      },
+      "set_pastel_suit": {
+        "pattern": "linen",
+        "color": "#1d2a4a",
+        "color2": "#f3d6db"
+      }
+    },
+    "outfitTint": "#1a1a1e"
+  },
   // Player-made character from a shared builder link; also the first-visit default.
   'The Beach Boss': {
     "seed": 234769,

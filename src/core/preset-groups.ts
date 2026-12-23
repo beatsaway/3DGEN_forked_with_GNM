@@ -10,7 +10,7 @@ const BY_GROUP: Record<Group, string[]> = {
   Crime: ['The Mob Boss', 'The Gangster', 'The Professional Hitman', 'The Masked Robber', 'The Getaway Driver', 'The Miami Dealer', 'The Prison Escapee'],
   Sport: ['The Basketball Player', 'The Footballer', 'The Gym Instructor', 'The MMA Fighter', 'The Powerlifter', 'The Gamer'],
   'Kids and teens': ['The Schoolboy', 'The Schoolgirl', 'The Cool Kid'],
-  'Everyday and style': ['The Beach Boss', 'The Beach Dude', 'The Resort Guest', 'The Bride', 'The Corporate High-Flier', 'The Female Executive', 'The Arabian Oil Tycoon', 'The Beach Girl', 'Businesswoman', 'The Clown'],
+  'Everyday and style': ['The Night Out', 'The Beach Boss', 'The Beach Dude', 'The Resort Guest', 'The Bride', 'The Corporate High-Flier', 'The Female Executive', 'The Arabian Oil Tycoon', 'The Beach Girl', 'Businesswoman', 'The Clown'],
   'Warriors and heritage': ['The African Warrior', 'The Yoruba Warrior', 'The Maasai Warrior', 'The Zulu Warrior', 'The Dahomey Warrior'],
   'Body types': ['Athletic man', 'Athletic woman', 'Heavy brute', 'Elder', 'Teen'],
 };

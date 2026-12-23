@@ -51,6 +51,25 @@ export function readShape(bs: ShapeWeights, name: string, mirror = false): numbe
   return bs[key] ?? 0;
 }
 
+/** The five MakeHuman brow targets driven directly from MediaPipe's brow scores in live input. */
+export const LIVE_BROW_SHAPES = ['browInnerUp', 'browOuterUpLeft', 'browOuterUpRight', 'browDownLeft', 'browDownRight'] as const;
+const BROW_DEADZONE = 0.035;
+
+/**
+ * Direct brow layer for live input. GNM's 21-D projection does not carry the outer-brow
+ * raise or brow-down signals separately, so use the tracker's named brow scores instead
+ * of borrowing eyelid components. Inner-up is shared; outer-up and brow-down are per side.
+ * The panel smooths these targets over time before writing them to the character.
+ */
+export function gnmLiveBrowWeights(bs: ShapeWeights, mirror = false, gain = 1): ShapeWeights {
+  const brow = (name: string, cap: number) => clamp((readShape(bs, name, mirror) - BROW_DEADZONE) * gain, 0, cap);
+  return {
+    browInnerUp: brow('browInnerUp', 0.8),
+    browOuterUpLeft: brow('browOuterUpLeft', 0.75), browOuterUpRight: brow('browOuterUpRight', 0.75),
+    browDownLeft: brow('browDownLeft', 0.8), browDownRight: brow('browDownRight', 0.8),
+  };
+}
+
 /** 52 MediaPipe ARKit scores → GNM's 21 expression components. */
 export function gnmExpression(bs: ShapeWeights, mirror = false, gain = 1.15, out = new Float32Array(21)): Float32Array {
   out.fill(0);
@@ -126,7 +145,7 @@ export function decodeSemantic(phi: ArrayLike<number>, out = new Float32Array(NC
  * blendshape order).  Only named shapes present on the generated character
  * are written.  These gains are artistic and deliberately conservative.
  */
-export function gnmFaceWeights(phi: ArrayLike<number>, names: readonly string[], semantic?: Float32Array): Float32Array {
+export function gnmFaceWeights(phi: ArrayLike<number>, names: readonly string[], semantic?: Float32Array, includeBrows = true): Float32Array {
   const s = semantic ?? decodeSemantic(phi);
   const W = (name: string) => s[CLASS_INDEX[name]] ?? 0;
   const w: ShapeWeights = {};
@@ -149,13 +168,16 @@ export function gnmFaceWeights(phi: ArrayLike<number>, names: readonly string[],
   add('mouthStretch', 0.52 * (ml + mr));
   add('mouthStretch', 0.20 * blow);
   addSide('eyeWide', 0.78 * eyeSurprise);
-  addSide('browOuterUp', 0.58 * eyeSurprise);
-  add('browInnerUp', 0.82 * eyeSurprise);
+  if (includeBrows) {
+    addSide('browOuterUp', 0.58 * eyeSurprise);
+    add('browInnerUp', 0.82 * eyeSurprise);
+  }
   addSide('eyeSquint', 0.88 * squint + 0.22 * happy);
   addSide('eyeBlink', 1.04 * W('WINK_LEFT'), 1.04 * W('WINK_RIGHT'));
   addSide('noseSneer', 0.26 * squint + 0.18 * surprise);
   // MakeHuman also has cheek / brow-down targets; GNM's 21-D browser mapping does not
-  // recover those from phi, so leave them at zero rather than inventing motion.
+  // recover those from phi. Live camera/manual input supplies the brows directly through
+  // gnmLiveBrowWeights(); authored GNM presets/demo leave them at zero rather than invent them.
 
   // Protective limits for the generated MakeHuman mouth: its jaw-open, upper-lip
   // and mouth-stretch targets are not independent at full strength. Beyond these

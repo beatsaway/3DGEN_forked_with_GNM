@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { FACE_SHAPE_NAMES } from '../src/core/face';
 import {
-  SEMANTIC, DEMO_PERFORMANCES, gnmExpression, decodeSemantic, gnmFaceWeights, CLASS_INDEX,
+  SEMANTIC, DEMO_PERFORMANCES, gnmExpression, decodeSemantic, gnmFaceWeights, gnmLiveBrowWeights, CLASS_INDEX,
 } from '../src/app/gnm/mapping';
 import { eulerFromMatrix } from '../src/app/gnm/tracker';
 
@@ -76,6 +76,30 @@ const wOf = (id: string) => {
   const got = decodeSemantic(phi);
   let maxErr = 0; for (let k = 0; k < 12; k++) maxErr = Math.max(maxErr, Math.abs(got[k] - acts[k]));
   ok(maxErr < 0.02, `semantic decode round trip (max error ${maxErr.toFixed(4)})`);
+}
+{
+  const direct = (bs: Record<string, number>, mirror = false, gain = 1.15) => {
+    const phi = gnmExpression(bs, mirror, gain);
+    const w = gnmFaceWeights(phi, names, decodeSemantic(phi), false);
+    const brows = gnmLiveBrowWeights(bs, mirror, gain);
+    for (const [name, value] of Object.entries(brows)) { const i = names.indexOf(name); if (i >= 0) w[i] = value; }
+    return w;
+  };
+  const at = (w: Float32Array, name: string) => w[names.indexOf(name)];
+  const outer = direct({ browOuterUpLeft: 1 });
+  ok(at(outer, 'browOuterUpLeft') > 0.7 && at(outer, 'browOuterUpRight') < 0.01 && at(outer, 'browInnerUp') < 0.01, 'direct outer brow raise follows only that side');
+  const down = direct({ browDownRight: 1 });
+  ok(at(down, 'browDownRight') > 0.7 && at(down, 'browDownLeft') < 0.01, 'direct brow-down follows the tracker side');
+  const inner = direct({ browInnerUp: 1 });
+  ok(at(inner, 'browInnerUp') > 0.7 && at(inner, 'browOuterUpLeft') < 0.01, 'direct inner brow raise is separate from outer brow');
+  const wide = direct({ eyeWideLeft: 1, eyeWideRight: 1 });
+  ok(at(wide, 'eyeWideLeft') > 0.5 && at(wide, 'browInnerUp') < 0.01 && at(wide, 'browOuterUpLeft') < 0.01, 'eye widening no longer raises brows in direct-brow mode');
+  const mirrored = gnmLiveBrowWeights({ browOuterUpLeft: 1 }, true, 1.15);
+  ok((mirrored.browOuterUpRight ?? 0) > 0.7 && (mirrored.browOuterUpLeft ?? 0) < 0.01, 'direct brow mirroring swaps the side-specific targets');
+  const capped = gnmLiveBrowWeights({ browInnerUp: 1, browOuterUpLeft: 1, browOuterUpRight: 1, browDownLeft: 1, browDownRight: 1 }, false, 3);
+  ok((capped.browInnerUp ?? 0) <= 0.8000001 && (capped.browOuterUpLeft ?? 0) <= 0.7500001 && (capped.browDownLeft ?? 0) <= 0.8000001, 'direct brow targets are capped');
+  const authored = gnmFaceWeights(gnmExpression({ eyeWideLeft: 1, eyeWideRight: 1 }, false, 1.15), names);
+  ok(at(authored, 'browInnerUp') > 0.2, 'preset/demo GNM brow coupling remains when direct brows are not used');
 }
 {
   const identity = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];

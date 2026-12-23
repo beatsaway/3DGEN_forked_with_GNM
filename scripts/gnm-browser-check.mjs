@@ -61,15 +61,17 @@ try {
   await c.send('Page.navigate', { url: `${appUrl}#demo` }); await sleep(1200);
   await c.waitFor("document.readyState==='complete' && window.ara?.store.current && window.__gnmMocap && document.getElementById('loading').hidden", 90000);
   await sleep(800);
-  const start = JSON.parse(await c.eval("JSON.stringify({names:ara.store.current.face.names.length,tris:ara.store.current.mesh.groups.length,gnm:!!document.getElementById('gnm-toggle'),stats:document.getElementById('stats').textContent,preset:ara.store.params.name,seed:ara.store.params.seed,playing:ara.viewer.playing?.id??'bind',activeAnim:document.querySelector('#anim-bar .anim-quick button.on')?.textContent??'',ready:[...document.querySelectorAll('.qb-ready .qb-opt')].map(b=>b.textContent),presetOption:[...document.querySelectorAll('#preset option')].some(o=>o.value==='The Beach Boss')})"));
+  const start = JSON.parse(await c.eval("JSON.stringify({names:ara.store.current.face.names.length,tris:ara.store.current.mesh.groups.length,gnm:!!document.getElementById('gnm-toggle'),stats:document.getElementById('stats').textContent,preset:ara.store.params.name,seed:ara.store.params.seed,playing:ara.viewer.playing?.id??'bind',activeAnim:document.querySelector('#anim-bar .anim-quick button.on')?.textContent??'',ready:[...document.querySelectorAll('.qb-ready .qb-opt')].map(b=>b.textContent),presetOption:[...document.querySelectorAll('#preset option')].some(o=>o.value==='The Beach Boss'),nightOutOption:[...document.querySelectorAll('#preset option')].some(o=>o.value==='The Night Out')})"));
   console.log('Character loaded:', JSON.stringify(start));
   assert.ok(start.names > 20, 'character has facial blendshapes');
   assert.ok(start.gnm, 'GNM Face toolbar button exists');
   assert.equal(start.preset, 'The Beach Boss', 'the first visit opens the user-made Beach Boss character');
   assert.equal(start.seed, 234769, 'the preset keeps the shared character seed'); assert.equal(start.presetOption, true, 'the preset is available in the header preset picker');
   assert.equal(start.playing, 'bind', 'the first visit opens on Bind pose instead of playing Idle'); assert.equal(start.activeAnim, 'Bind pose', 'the Bind pose quick button is highlighted');
-  assert.ok(start.ready.includes('Beach Boss'), 'the quick-build ready-made row offers the user-made character');
-  assert.ok(start.ready.includes('Show all 79'), 'the preset count includes the new character');
+  assert.equal(start.ready[0], 'Night Out', 'the newest user-made character is first in the ready-made row');
+  assert.equal(start.ready[1], 'Beach Boss', 'the previous first-visit character is still present');
+  assert.equal(start.nightOutOption, true, 'The Night Out is available in the header preset picker');
+  assert.ok(start.ready.includes('Show all 80'), 'the preset count includes both new characters');
   await c.shot(path.join(root, 'tests/artifacts/gnm-default-character.png'));
   console.log('Screenshot: tests/artifacts/gnm-default-character.png');
 
@@ -107,6 +109,16 @@ try {
   const mouthSmile = JSON.parse(await c.eval("JSON.stringify((()=>{const g=__gnmMocap,n=g.faceNames,at=x=>+g.weights[n.indexOf(x)].toFixed(3);return {jaw:at('jawOpen'),smile:at('mouthSmile')};})())"));
   console.log('Open smile safety:', JSON.stringify(mouthSmile));
   assert.ok(mouthSmile.smile > 0.25 && mouthSmile.jaw <= 0.651, 'a smile while the mouth is open lowers the jaw limit to protect the corners');
+  await c.eval("__gnmMocap.inject({browOuterUpLeft:1}, null, true); true");
+  await c.waitFor("(()=>{const g=__gnmMocap,n=g.faceNames,i=n.indexOf('browOuterUpLeft'),r=n.indexOf('browOuterUpRight');return g.weights[i]>.5 && g.weights[r]<.02 && Math.abs(ara.viewer.mesh.morphTargetInfluences[i]-g.weights[i])<.15;})()", 8000);
+  const browUp = JSON.parse(await c.eval("JSON.stringify((()=>{const g=__gnmMocap,n=g.faceNames,at=x=>+g.weights[n.indexOf(x)].toFixed(3);return {left:at('browOuterUpLeft'),right:at('browOuterUpRight'),inner:at('browInnerUp'),wide:at('eyeWideLeft')};})())"));
+  console.log('Direct brow outer-up:', JSON.stringify(browUp));
+  assert.ok(browUp.left > 0.5 && browUp.right < 0.02, 'live brow raise follows the tracker side'); assert.ok(browUp.inner < 0.02 && browUp.wide < 0.02, 'outer brow raise does not borrow the inner brow or eyelid');
+  await c.eval("__gnmMocap.inject({browDownRight:.9,eyeWideLeft:1,eyeWideRight:1}, null, true); true");
+  await c.waitFor("(()=>{const g=__gnmMocap,n=g.faceNames,l=n.indexOf('browDownLeft'),r=n.indexOf('browDownRight'),u=n.indexOf('browInnerUp'),e=n.indexOf('eyeWideLeft');return g.weights[r]>.4 && g.weights[l]<.02 && g.weights[u]<.02 && g.weights[e]>.4;})()", 8000);
+  const browDown = JSON.parse(await c.eval("JSON.stringify((()=>{const g=__gnmMocap,n=g.faceNames,at=x=>+g.weights[n.indexOf(x)].toFixed(3);return {left:at('browDownLeft'),right:at('browDownRight'),inner:at('browInnerUp'),wide:at('eyeWideLeft')};})())"));
+  console.log('Direct brow down + eye wide:', JSON.stringify(browDown));
+  assert.ok(browDown.right > 0.4 && browDown.left < 0.02, 'live brow-down follows the right side only'); assert.ok(browDown.inner < 0.02 && browDown.wide > 0.4, 'wide eyes no longer raise the brows in direct-brow mode');
 
   await c.eval("__gnmMocap.stop(); true"); await sleep(450);
   const stopped = JSON.parse(await c.eval("JSON.stringify({source:__gnmMocap.source,overrideNull:ara.viewer.faceOverride===null,active:__gnmMocap.activeTargets})"));
