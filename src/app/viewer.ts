@@ -95,9 +95,11 @@ export class Viewer {
   private tmpParentInv = new THREE.Quaternion();
   private tmpDesiredQuat = new THREE.Quaternion();
   private tmpEuler = new THREE.Euler();
+  private headRestInv = new THREE.Quaternion();
+  private headRestValid = false;
   private liveCameraKey: string | null = null;
   private liveSaved: {
-    position: THREE.Vector3; quaternion: THREE.Quaternion; target: THREE.Vector3;
+    position: THREE.Vector3; quaternion: THREE.Quaternion; target: THREE.Vector3; up: THREE.Vector3;
     fov: number; enabled: boolean; autoRotate: boolean;
   } | null = null;
   private liveTarget = new THREE.Vector3();
@@ -106,6 +108,11 @@ export class Viewer {
   private liveVecC = new THREE.Vector3();
   private liveEyeL = new THREE.Vector3();
   private liveEyeR = new THREE.Vector3();
+  private liveHeadQuat = new THREE.Quaternion();
+  private liveHeadDelta = new THREE.Quaternion();
+  private liveRightAxis = new THREE.Vector3();
+  private liveUpAxis = new THREE.Vector3();
+  private liveForwardAxis = new THREE.Vector3();
 
   constructor(private canvas: HTMLCanvasElement, private textureUrl: (file: string) => string) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -276,6 +283,11 @@ export class Viewer {
     this.drawSkeleton();
     this.animator = ch.rig && this.bones.length ? new Animator(ch.rig, ch.face) : null;
     this.headBoneIndex = this.bones.findIndex((b) => b.name === 'Head');
+    this.headRestValid = false;
+    if (this.headBoneIndex >= 0) {
+      this.bones[this.headBoneIndex].getWorldQuaternion(this.headRestInv).invert();
+      this.headRestValid = true;
+    }
     this.dropVehicle();
     this.vehicle = ch.params.vehicle ?? 'none';this.vehicleStyle=ch.params.vehicleStyle??DEFAULT_VEHICLE_STYLE;this.riderScale=ch.rig?Math.max(...ch.rig.bones.flatMap(b=>[b.head[1],b.tail[1]]))/1.8:ch.height/1.8;
 
@@ -485,6 +497,7 @@ export class Viewer {
       if (saved) {
         this.camera.position.copy(saved.position);
         this.camera.quaternion.copy(saved.quaternion);
+        this.camera.up.copy(saved.up);
         this.camera.fov = saved.fov;
         this.camera.updateProjectionMatrix();
         this.controls.target.copy(saved.target);
@@ -499,7 +512,7 @@ export class Viewer {
     if (!this.liveSaved) {
       this.liveSaved = {
         position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone(),
-        target: this.controls.target.clone(), fov: this.camera.fov,
+        target: this.controls.target.clone(), up: this.camera.up.clone(), fov: this.camera.fov,
         enabled: this.controls.enabled, autoRotate: this.controls.autoRotate,
       };
     }
@@ -519,6 +532,20 @@ export class Viewer {
     if (!shot) return;
     this.mesh?.updateMatrixWorld(true);
     const k = (this.height || 1.75) / 1.75;
+    const head = this.headBoneIndex >= 0 ? this.bones[this.headBoneIndex] : undefined;
+    if (head && this.headRestValid) {
+      // Follow the Head bone's rotation relative to the character's rest pose.
+      // World axes at rest stay unchanged, so shots look the same in Idle;
+      // when a clip turns, bows or lies the head down, the camera rig carries
+      // around with it instead of leaving the face at an oblique angle.
+      head.getWorldQuaternion(this.liveHeadQuat);
+      this.liveHeadDelta.copy(this.liveHeadQuat).multiply(this.headRestInv);
+      this.liveRightAxis.set(1, 0, 0).applyQuaternion(this.liveHeadDelta);
+      this.liveUpAxis.set(0, 1, 0).applyQuaternion(this.liveHeadDelta);
+      this.liveForwardAxis.set(0, 0, 1).applyQuaternion(this.liveHeadDelta);
+    } else {
+      this.liveRightAxis.set(1, 0, 0); this.liveUpAxis.set(0, 1, 0); this.liveForwardAxis.set(0, 0, 1);
+    }
     const left = this.bones.find((bone) => bone.name === 'LeftEye');
     const right = this.bones.find((bone) => bone.name === 'RightEye');
     if (left && right) {
@@ -526,22 +553,27 @@ export class Viewer {
       right.getWorldPosition(this.liveEyeR);
       this.liveVecA.lerpVectors(this.liveEyeL, this.liveEyeR, 0.5);
     } else {
-      const head = this.bones.find((bone) => bone.name === 'Head');
       if (head) {
-        head.getWorldPosition(this.liveVecA);
-        this.liveVecA.y += 0.045 * k;
-        this.liveVecA.z += 0.08 * k;
+        head.getWorldPosition(this.liveVecB);
+        this.liveVecA.copy(this.liveVecB).addScaledVector(this.liveUpAxis, 0.045 * k).addScaledVector(this.liveForwardAxis, 0.08 * k);
       } else {
         this.liveVecA.set(0, (this.height || 1.75) * 0.93, 0.02);
       }
     }
-    this.liveTarget.copy(this.liveVecA).addScaledVector(this.liveVecB.fromArray(shot.target), k);
-    const offset = this.liveVecC.fromArray(shot.offset).multiplyScalar(k);
+    this.liveTarget.copy(this.liveVecA)
+      .addScaledVector(this.liveRightAxis, shot.target[0] * k)
+      .addScaledVector(this.liveUpAxis, shot.target[1] * k)
+      .addScaledVector(this.liveForwardAxis, shot.target[2] * k);
+    const offset = this.liveVecC.set(0, 0, 0)
+      .addScaledVector(this.liveRightAxis, shot.offset[0] * k)
+      .addScaledVector(this.liveUpAxis, shot.offset[1] * k)
+      .addScaledVector(this.liveForwardAxis, shot.offset[2] * k);
     const aspect = Math.max(0.25, this.camera.aspect || 1);
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(shot.fov / 2));
     const minDistance = (shot.minWidth * k) / (2 * tanHalf * aspect);
     const baseDistance = Math.max(0.001, offset.length());
     offset.multiplyScalar(Math.max(1, minDistance / baseDistance));
+    this.camera.up.copy(this.liveUpAxis);
     this.camera.fov = shot.fov;
     this.camera.position.copy(this.liveTarget).add(offset);
     this.camera.lookAt(this.liveTarget);

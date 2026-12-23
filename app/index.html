@@ -111,9 +111,13 @@
     <div id="gnm-live-ui" hidden>
       <header class="gnm-live-header" aria-label="Go Live presentation controls">
         <div class="gnm-live-brand"><span class="gnm-live-dot"></span><span class="gnm-live-word">GO LIVE</span><span class="gnm-live-state" id="gnm-live-state">CAMERA LIVE</span></div>
-        <nav class="gnm-live-views" id="gnm-live-views" aria-label="Camera views — press a number key"></nav>
-        <button id="gnm-live-collapse" class="gnm-live-collapse" type="button" aria-expanded="true" aria-label="Collapse Go Live controls" title="Collapse the Go Live bar"><span class="gnm-live-collapse-label">Hide bar</span><span class="gnm-live-chevron" aria-hidden="true">▴</span></button>
+        <div class="gnm-live-pickers" aria-label="Go Live choices">
+          <label class="gnm-live-picker"><span>Camera</span><select id="gnm-live-camera-select" aria-label="Camera view"></select></label>
+          <label class="gnm-live-picker"><span>Animation</span><select id="gnm-live-animation-select" aria-label="Animation"></select></label>
+        </div>
+        <button id="gnm-live-collapse" class="gnm-live-collapse" type="button" aria-expanded="true" aria-label="Collapse Go Live controls" title="Collapse the Go Live bar"><span class="gnm-live-collapse-label">Hide bar</span><span class="gnm-live-chevron" aria-hidden="true"></span></button>
         <button id="gnm-live-exit" class="gnm-live-exit" type="button" aria-label="Exit Go Live (Escape)" title="Leave Go Live mode (Esc)"><kbd>Esc</kbd><span>Exit live</span></button>
+        <nav class="gnm-live-views" id="gnm-live-views" aria-label="Camera views — press a number key"></nav>
       </header>
     </div>
     <script type="module" src="/src/app/main.ts"></script>

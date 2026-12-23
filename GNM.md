@@ -39,6 +39,8 @@ As soon as the webcam starts, the editor chrome is hidden: the left builder pane
 
 - The header shows **GO LIVE** with a live face-lock indicator (`SEARCHING` / `FACE LOCKED`) on the left.
 - Its ten buttons can be clicked or selected with the number keys **1 2 3 4 5 6 7 8 9 0**.
+- Two dropdowns in the header offer every option: **Camera** lists the ten views; **Animation** lists all **261** built-in clips grouped by category (plus Bind pose), with the ten pinned shortcuts marked `Shift+N`.
+- **Shift+1…0** changes animation without touching the camera view. The default pins are below; use the Animation dropdown for every other clip. Both digits and Shift+digits keep working while the bar is collapsed.
 - Click **Hide bar** at the right end (or the chevron on narrower screens) to collapse the header into a small **GO LIVE · Show bar** pill. Click **Show bar** or anywhere on the collapsed pill to expand it again; the view keys and **Esc** keep working while collapsed.
 - **Esc** or the **Esc · Exit live** button leaves live mode and releases the camera.
 
@@ -55,7 +57,15 @@ As soon as the webcam starts, the editor chrome is hidden: the left builder pane
 | 9 | IRL | Full-body standing streamer shot with floor |
 | 0 | Room | Wide creator-room shot with negative space for overlays |
 
-Every view is anchored to the animated eye midpoint, so close-ups follow the face and head as you perform. The camera pulls back automatically when the window is narrow, and restores your previous editor camera/controls exactly when you leave. Mouse orbit is disabled in clean mode so the numbered shots stay deterministic. **Chatting** is the default because it is the closest to a standard Twitch facecam framing; the zoomed-in Reaction/Hot mic, high Ring light and low Gamer views give you the usual creator-cam variations. On a touch device, tap the numbered header buttons; the header's exit button replaces Esc.
+| Shift key | Pinned animation | | Shift key | Pinned animation |
+|---:|---|---|---:|---|
+| Shift+1 | Idle | | Shift+6 | Laugh |
+| Shift+2 | Talk | | Shift+7 | Clap |
+| Shift+3 | Talk with gestures | | Shift+8 | Dance (groove) |
+| Shift+4 | Wave | | Shift+9 | Dance (party bounce) |
+| Shift+5 | Cheer | | Shift+0 | Model walk (catwalk) |
+
+Every view is built from the **animated head's position and orientation**: its look-at point sits at the current eye midpoint, and the camera's right/up/forward axes come from the `Head` bone's rotation relative to the character's rest pose. So the framing follows head translation as well as turns, bows, crouches, sitting and lying-down clips — the camera orbits and rolls with the head to keep the face framed rather than leaving a fixed world-space portrait. The camera pulls back automatically when the window is narrow and restores the pre-live camera, target, field of view, up axis and controls exactly when you leave. Mouse orbit is disabled in clean mode so the numbered shots stay deterministic. **Chatting** is the default because it is the closest to a standard Twitch facecam framing; the zoomed-in Reaction/Hot mic, high Ring light and low Gamer views give you the usual creator-cam variations. On a touch device, tap the numbered header buttons or open a dropdown; the header's exit button replaces Esc.
 
 **About the moving bar in the normal editor:** the thin bar inside the animation bar is *animation-clip playback progress*, not a download. The default `Idle` clip loops, so the bar fills and resets repeatedly. The actual loading indicator is the blue shimmer at the very top of the page and only appears during character regeneration. Both bars are hidden in clean Go Live mode.
 
@@ -120,7 +130,8 @@ npx vite build               # production bundle
 - **Stop** set Viewer's face override back to null and returned control to Ara;
 - **Demo loop** produced active face targets, head sway and GNM head RMS displacement;
 - The toolbar **Go Live** button started live inference in Chrome's built-in fake webcam test: MediaPipe loaded its local WASM/model (GPU backend) and video capture was live. The app then entered clean presentation mode: the body had `gnm-live-mode`, the viewport filled the window, the editor panel, animation bar, HUD, export controls, GNM panel and Ask Ara all reported `display:none`, and the new header showed 10 view buttons. Keys 1–9 and 0 produced 10 distinct camera positions (checked via real keyboard events); view 1 (Just Chatting) was active by default. **Esc** stopped the webcam, restored the editor UI and exact pre-live camera, and returned the button to **Go Live**. The fake test pattern contains no face, so it validates startup/inference plumbing, clean mode and view controls, not face-lock accuracy on a real person.
-- The Go Live header collapsed from 1320 px to a 169 px **GO LIVE · Show bar** pill, hid its view/exit controls, still accepted number-key views, and expanded back to the full bar on the second click. The collapsed screenshot is in `tests/artifacts/gnm-go-live-collapsed.png`.
+- The Go Live header collapsed from 1320 px to a 169 px **GO LIVE · Show bar** pill, hid its view/picker/exit controls, still accepted number-key views, and expanded back to the full bar on the second click. The collapsed screenshot is in `tests/artifacts/gnm-go-live-collapsed.png`.
+- In Go Live, the Camera dropdown offered all ten views (choosing view 3 updated the active button and Viewer), and the Animation dropdown listed all 261 built-in clips in category groups plus Bind pose. Its ten pinned defaults were `idle, talk, talk_gestures, wave, cheer, laugh, clap, dance_groove, dance_bounce, model_walk`. Real Shift+digit keyboard events selected them in order without changing the camera view. Selecting `turn_left_90` through the dropdown moved the look-at point 0.203 m with the head and swung the camera orbit to x 1.149 (dominant over z −0.075), confirming the rig now follows both head position and orientation. Leaving Go Live restored the camera up axis to (0,1,0).
 - The browser check injected a full `jawOpen: 1` frame and a wide-open smile frame. The character's final weights were **jaw 0.86 / upper lip 0.24** and **jaw 0.65**, respectively, and the Viewer received the safe values. Side-by-side manual screenshots after the fix show the mouth corners intact.
 - Quick build's **Surprise me includes** checkboxes showed all eight groups and defaulted to Body, Heritage, Outfit, Colours, Hair & face and Extras. With deterministic randomness, a default click changed the face shape and the extras; unticking Hair & face and Extras kept those fields unchanged on the next click while Body still randomised; unticking every group disabled Surprise me; **Defaults** restored the six defaults and saved the preference. The extras screenshot is in `tests/artifacts/gnm-surprise-settings.png`.
 - No application errors were reported in the browser console (the TensorFlow Lite informational XNNPACK line is ignored by the check).
