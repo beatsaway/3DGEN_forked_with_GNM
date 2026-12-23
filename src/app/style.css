@@ -627,6 +627,45 @@ main.dropping::after { content: 'Drop a character model (GLB, glTF, VRM or FBX),
   .gnm-note { display: none; }
 }
 
+/* ---- First-visit welcome chooser ---- */
+#gnm-welcome {
+  display: none; position: fixed; inset: 0; z-index: 1100; align-items: center; justify-content: center; padding: 24px;
+  background: radial-gradient(circle at 50% 18%, rgba(255, 181, 111, .16), transparent 55%), #0b0e13; color: #f4f4f5;
+}
+body.gnm-welcome { overflow: hidden; background: #0b0e13; }
+body.gnm-welcome #gnm-welcome { display: flex; }
+.gnm-welcome-card { width: min(760px, 100%); text-align: center; }
+.gnm-welcome-kicker { margin: 0 0 14px; color: #a8b5b8; font-size: 11px; font-weight: 600; letter-spacing: .17em; }
+#gnm-welcome-title { margin: 0; font-size: clamp(36px, 7vw, 72px); font-weight: 750; line-height: 1; letter-spacing: -.045em; }
+#gnm-welcome-title span { color: #ffb56f; }
+#gnm-welcome-copy { margin: 18px auto 34px; max-width: 490px; color: #b7c1c4; font-size: 16px; line-height: 1.5; text-wrap: balance; }
+.gnm-welcome-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.gnm-welcome-choice {
+  min-height: 150px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 9px;
+  padding: 24px 26px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 18px;
+  background: rgba(255, 255, 255, .055); color: #f4f4f5; font: inherit; text-align: left; cursor: pointer;
+  transition: transform .18s ease, border-color .18s ease, background .18s ease;
+}
+.gnm-welcome-choice:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .09); }
+.gnm-welcome-choice:focus-visible { outline: 2px solid #ffb56f; outline-offset: 3px; }
+.gnm-welcome-choice strong { font-size: clamp(18px, 2.2vw, 23px); letter-spacing: -.02em; }
+.gnm-welcome-choice small { color: #a8b5b8; font-size: 12px; line-height: 1.4; }
+.gnm-welcome-choice.gnm-welcome-live { border-color: rgba(255, 181, 111, .55); background: linear-gradient(145deg, rgba(255, 181, 111, .23), rgba(255, 181, 111, .08)); }
+.gnm-welcome-choice.gnm-welcome-live strong { color: #ffd8b3; }
+@media (max-width: 560px) {
+  .gnm-welcome-choices { grid-template-columns: 1fr; }
+  .gnm-welcome-choice { min-height: 118px; padding: 20px 22px; }
+}
+
+/* ---- Clean loading stage while Go Live starts ---- */
+#gnm-autolive-cover {
+  display: none; position: fixed; inset: 0; z-index: 1000; align-items: center; justify-content: center; flex-direction: column; gap: 14px;
+  background: #00b140; color: #062e17; font-size: 16px; font-weight: 600; letter-spacing: .01em;
+}
+body.gnm-auto-live { overflow: hidden; background: #00b140; }
+body.gnm-auto-live #gnm-autolive-cover { display: flex; }
+#gnm-autolive-cover .spin { width: 24px; height: 24px; border-color: rgba(2, 44, 20, .25); border-top-color: #062e17; }
+
 /* ---- Go Live presentation mode: only the viewport and the top view bar ---- */
 #gnm-live-ui { position: fixed; inset: 0 0 auto 0; z-index: 100; display: flex; justify-content: center; padding: 12px 16px 0; pointer-events: none; }
 #gnm-live-ui[hidden] { display: none; }

@@ -497,17 +497,38 @@ try {
   assert.deepEqual((await scopeState()).filter((r) => r.checked).map((r) => r.id), defaultScopes, 'Defaults restores the full face + extras setup');
   assert.deepEqual(JSON.parse(await c.eval("localStorage.getItem('3dgen.surpriseScopes.v1')")), defaultScopes, 'the chosen groups are remembered');
 
-  // A normal landing visit starts Go Live and requests the camera automatically. Explicit
-  // task/debug hashes (such as #demo used above) and ?autolive=0 keep the builder first.
-  await c.send('Page.navigate', { url: `${appUrl}?autotest=${Date.now()}` }); await sleep(1200);
+  // A normal landing visit shows a simple welcome chooser first. Explicit task/debug
+  // hashes (such as #demo used above) and ?autolive=0 skip it and keep the editor first.
+  await c.send('Page.navigate', { url: `${appUrl}?welcome=${Date.now()}` });
+  await c.waitFor("document.body.classList.contains('gnm-welcome') && getComputedStyle(document.getElementById('gnm-welcome')).display==='flex' && window.__gnmMocap", 15000);
+  const welcome = JSON.parse(await c.eval("JSON.stringify({welcomeClass:document.body.classList.contains('gnm-welcome'),display:getComputedStyle(document.getElementById('gnm-welcome')).display,topElement:document.elementFromPoint(10,10)?.id,buttons:[...document.querySelectorAll('#gnm-welcome button')].map(b=>({id:b.id,text:b.querySelector('strong').textContent})),cover:getComputedStyle(document.getElementById('gnm-autolive-cover')).display,presentation:__gnmMocap.presentation})"));
+  console.log('Landing welcome chooser:', JSON.stringify(welcome));
+  assert.equal(welcome.welcomeClass, true); assert.equal(welcome.display, 'flex'); assert.equal(welcome.topElement, 'gnm-welcome', 'the welcome chooser covers the editor on a normal landing visit');
+  assert.deepEqual(welcome.buttons, [{ id: 'gnm-welcome-edit', text: 'Design a character' }, { id: 'gnm-welcome-live', text: 'Go Live' }], 'the welcome chooser offers Design first and Go Live second');
+  assert.equal(welcome.cover, 'none'); assert.equal(welcome.presentation, false, 'no camera request starts until Go Live is chosen');
+  await c.eval("document.getElementById('gnm-welcome-edit').click(); true"); await sleep(450);
+  const welcomeEdit = JSON.parse(await c.eval("JSON.stringify({welcome:document.body.classList.contains('gnm-welcome'),welcomeDisplay:getComputedStyle(document.getElementById('gnm-welcome')).display,cover:getComputedStyle(document.getElementById('gnm-autolive-cover')).display,panel:getComputedStyle(document.getElementById('panel')).display,presentation:__gnmMocap.presentation,autoClass:document.body.classList.contains('gnm-auto-live')})"));
+  console.log('Welcome → Design a character:', JSON.stringify(welcomeEdit));
+  assert.equal(welcomeEdit.welcome, false); assert.equal(welcomeEdit.welcomeDisplay, 'none'); assert.notEqual(welcomeEdit.panel, 'none'); assert.equal(welcomeEdit.cover, 'none'); assert.equal(welcomeEdit.autoClass, false); assert.equal(welcomeEdit.presentation, false, 'Design opens the editor without starting the camera');
+
+  await c.send('Page.navigate', { url: `${appUrl}?welcomelive=${Date.now()}` });
+  await c.waitFor("document.body.classList.contains('gnm-welcome') && getComputedStyle(document.getElementById('gnm-welcome')).display==='flex' && window.__gnmMocap", 15000);
+  await c.eval("document.getElementById('gnm-welcome-live').click(); true");
+  await c.waitFor("document.body.classList.contains('gnm-auto-live') && getComputedStyle(document.getElementById('gnm-autolive-cover')).display==='flex'", 15000);
+  const autoLoading = JSON.parse(await c.eval("JSON.stringify({autoClass:document.body.classList.contains('gnm-auto-live'),coverDisplay:getComputedStyle(document.getElementById('gnm-autolive-cover')).display,coverBackground:getComputedStyle(document.getElementById('gnm-autolive-cover')).backgroundColor,topElement:document.elementFromPoint(10,10)?.id,text:document.getElementById('gnm-autolive-cover').textContent.trim()})"));
+  console.log('Go Live loading stage:', JSON.stringify(autoLoading));
+  assert.equal(autoLoading.autoClass, true); assert.equal(autoLoading.coverDisplay, 'flex'); assert.equal(autoLoading.coverBackground, 'rgb(0, 177, 64)'); assert.equal(autoLoading.topElement, 'gnm-autolive-cover', 'only the green loading stage is visible after choosing Go Live and until it is ready');
   await c.waitFor("document.readyState==='complete' && window.__gnmMocap && __gnmMocap.presentation===true && __gnmMocap.tracker?.running===true && document.body.classList.contains('gnm-live-mode')", 150000);
   const autoLive = JSON.parse(await c.eval("JSON.stringify({presentation:__gnmMocap.presentation,source:__gnmMocap.source,running:__gnmMocap.tracker.running,view:__gnmMocap.liveView,body:document.body.classList.contains('gnm-live-mode'),exit:!!document.getElementById('gnm-live-exit'),exitVisible:getComputedStyle(document.getElementById('gnm-live-exit')).display!=='none',camera:document.querySelector('#gnm-live-camera-select')?.value,character:document.getElementById('gnm-live-character-select')?.value})"));
   console.log('Default landing auto Go Live:', JSON.stringify(autoLive));
   assert.equal(autoLive.presentation, true); assert.equal(autoLive.source, 'camera'); assert.equal(autoLive.running, true); assert.equal(autoLive.body, true); assert.equal(autoLive.exit, true); assert.equal(autoLive.exitVisible, true);
   await c.eval("document.getElementById('gnm-live-exit').click(); true"); await sleep(500);
   await c.waitFor("__gnmMocap.presentation===false && __gnmMocap.source==='idle' && !document.body.classList.contains('gnm-live-mode')", 5000);
-  assert.equal(await c.eval("__gnmMocap.tracker.running"), false, 'Exit live from the auto-started landing releases the camera');
+  assert.equal(await c.eval("__gnmMocap.tracker.running"), false, 'Exit live after the welcome Go Live path releases the camera');
   assert.match(await c.eval("document.getElementById('gnm-go-live').textContent.trim()"), /Go Live/);
+  const autoExited = JSON.parse(await c.eval("JSON.stringify({cover:getComputedStyle(document.getElementById('gnm-autolive-cover')).display,panel:getComputedStyle(document.getElementById('panel')).display,welcome:document.body.classList.contains('gnm-welcome'),gnmOpen:__gnmMocap.open,autoClass:document.body.classList.contains('gnm-auto-live')})"));
+  console.log('After auto Go Live exit:', JSON.stringify(autoExited));
+  assert.equal(autoExited.cover, 'none'); assert.notEqual(autoExited.panel, 'none'); assert.equal(autoExited.welcome, false); assert.equal(autoExited.gnmOpen, false); assert.equal(autoExited.autoClass, false);
 
   const hard = c.logs.filter((l) => (l.type === 'error' || l.type === 'exception') && !/XNNPACK|favicon|GL Driver Message/i.test(l.text));
   assert.deepEqual(hard, [], 'no application errors in browser console');

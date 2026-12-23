@@ -125,9 +125,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
   let mirror = true;
   let followHead = true;
   let faceNames: string[] = [];
-  const startupHash = new URLSearchParams(location.hash.slice(1));
-  let autoLivePending = new URLSearchParams(location.search).get('autolive') !== '0'
-    && !['demo', 'export', 'download', 'face', 'skeleton', 'studioReturn'].some((key) => startupHash.has(key));
+  let autoLivePending = false;
 
   const phi = new Float32Array(21);
   const smoothPhi = new Float32Array(21);
@@ -690,6 +688,8 @@ export function gnmMocapPanel(ctx: Ctx): void {
   function enterPresentation() {
     if (presentation) return;
     presentation = true;
+    document.body.classList.remove('gnm-welcome');
+    document.body.classList.remove('gnm-auto-live');
     document.body.classList.add('gnm-live-mode');
     liveUi.hidden = false;
     liveStateEl.textContent = 'CAMERA LIVE';
@@ -704,6 +704,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
   function exitPresentation() {
     if (!presentation) return;
     presentation = false;
+    document.body.classList.remove('gnm-auto-live');
     document.body.classList.remove('gnm-live-mode');
     liveUi.hidden = true;
     setLiveBarCollapsed(false);
@@ -841,11 +842,22 @@ export function gnmMocapPanel(ctx: Ctx): void {
   }
   function startAutoLive(): void {
     if (!autoLivePending) return;
+    if (!ctx.store.current) return;
     autoLivePending = false;
-    if (presentation || tracker?.running || cameraBtn.disabled || !ctx.store.current) return;
-    setOpen(true);
+    if (presentation || tracker?.running || cameraBtn.disabled) {
+      document.body.classList.remove('gnm-auto-live');
+      return;
+    }
     goLiveBtn.disabled = true;
-    void startCamera().finally(() => { goLiveBtn.disabled = false; });
+    void startCamera().finally(() => {
+      goLiveBtn.disabled = false;
+      if (document.body.classList.contains('gnm-auto-live') && !presentation) {
+        const message = status.classList.contains('gnm-error') ? status.textContent : '';
+        document.body.classList.remove('gnm-auto-live');
+        setOpen(true);
+        if (message) { status.textContent = message; status.classList.add('gnm-error'); }
+      }
+    });
   }
   async function startDemo() {
     if (!await prepareEngine()) return;
@@ -888,6 +900,16 @@ export function gnmMocapPanel(ctx: Ctx): void {
 
   toggle.addEventListener('click', () => setOpen(!isOpen));
   $id('gnm-close').addEventListener('click', () => setOpen(false));
+  $id<HTMLButtonElement>('gnm-welcome-edit').addEventListener('click', () => {
+    autoLivePending = false;
+    document.body.classList.remove('gnm-welcome');
+  });
+  $id<HTMLButtonElement>('gnm-welcome-live').addEventListener('click', () => {
+    document.body.classList.remove('gnm-welcome');
+    document.body.classList.add('gnm-auto-live');
+    autoLivePending = true;
+    startAutoLive();
+  });
   cameraBtn.addEventListener('click', () => void startCamera());
   goLiveBtn.addEventListener('click', () => {
     const live = tracker?.running === true && source === 'camera';
@@ -897,7 +919,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
     setOpen(true);
     void startCamera().finally(() => { goLiveBtn.disabled = false; });
   });
-  liveExitBtn.addEventListener('click', () => setOpen(false));
+  liveExitBtn.addEventListener('click', () => { if (isOpen) setOpen(false); else stopAll(); });
   liveSelfViewBtn.addEventListener('click', () => setLiveSelfView(!liveSelfViewVisible));
   liveCollapseBtn.addEventListener('click', () => setLiveBarCollapsed(!liveBarCollapsed));
   liveHeader.addEventListener('click', (e) => {

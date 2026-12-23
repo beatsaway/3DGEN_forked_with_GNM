@@ -27,6 +27,26 @@
     <link rel="stylesheet" href="/src/app/style.css" />
   </head>
   <body>
+    <script>
+      (() => {
+        const search = new URLSearchParams(location.search);
+        const hash = new URLSearchParams(location.hash.slice(1));
+        const blocked = search.get('autolive') === '0' || ['demo', 'export', 'download', 'face', 'skeleton', 'studioReturn'].some((key) => hash.has(key));
+        if (!blocked) document.body.classList.add('gnm-welcome');
+      })();
+    </script>
+    <div id="gnm-welcome" role="dialog" aria-modal="true" aria-labelledby="gnm-welcome-title" aria-describedby="gnm-welcome-copy">
+      <div class="gnm-welcome-card">
+        <p class="gnm-welcome-kicker">REAL-TIME FACE PERFORMANCE</p>
+        <h1 id="gnm-welcome-title">3DGEN <span>×</span> GNM</h1>
+        <p id="gnm-welcome-copy">Design a character, or try live face tracking on the ready-made one.</p>
+        <div class="gnm-welcome-choices">
+          <button id="gnm-welcome-edit" class="gnm-welcome-choice" type="button"><strong>Design a character</strong><small>Open the editor and build your look</small></button>
+          <button id="gnm-welcome-live" class="gnm-welcome-choice gnm-welcome-live" type="button"><strong>Go Live</strong><small>Real-time face tracking with your camera</small></button>
+        </div>
+      </div>
+    </div>
+    <div id="gnm-autolive-cover" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><span>Starting Go Live…</span></div>
     <aside id="panel" aria-label="Character editor">
       <div id="sheet-heading">
         <div class="sheet-toolbar"><button id="sheet-handle" type="button" aria-controls="panel-scroll" aria-expanded="false"><span class="sheet-grip" aria-hidden="true"></span><span id="sheet-handle-label">Edit character</span><span class="sheet-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m7 14 5-5 5 5" /></svg></span></button><button id="mobile-actions" type="button" title="Character actions" aria-label="Character actions" aria-haspopup="menu" aria-expanded="false" aria-controls="mobile-action-menu"><span id="mobile-actions-label" class="sr-only">Actions</span><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div>
