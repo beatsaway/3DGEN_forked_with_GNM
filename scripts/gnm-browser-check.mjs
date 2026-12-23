@@ -61,12 +61,13 @@ try {
   await c.send('Page.navigate', { url: `${appUrl}#demo` }); await sleep(1200);
   await c.waitFor("document.readyState==='complete' && window.ara?.store.current && window.__gnmMocap && document.getElementById('loading').hidden", 90000);
   await sleep(800);
-  const start = JSON.parse(await c.eval("JSON.stringify({names:ara.store.current.face.names.length,tris:ara.store.current.mesh.groups.length,gnm:!!document.getElementById('gnm-toggle'),stats:document.getElementById('stats').textContent,preset:ara.store.params.name,seed:ara.store.params.seed,ready:[...document.querySelectorAll('.qb-ready .qb-opt')].map(b=>b.textContent),presetOption:[...document.querySelectorAll('#preset option')].some(o=>o.value==='The Beach Boss')})"));
+  const start = JSON.parse(await c.eval("JSON.stringify({names:ara.store.current.face.names.length,tris:ara.store.current.mesh.groups.length,gnm:!!document.getElementById('gnm-toggle'),stats:document.getElementById('stats').textContent,preset:ara.store.params.name,seed:ara.store.params.seed,playing:ara.viewer.playing?.id??'bind',activeAnim:document.querySelector('#anim-bar .anim-quick button.on')?.textContent??'',ready:[...document.querySelectorAll('.qb-ready .qb-opt')].map(b=>b.textContent),presetOption:[...document.querySelectorAll('#preset option')].some(o=>o.value==='The Beach Boss')})"));
   console.log('Character loaded:', JSON.stringify(start));
   assert.ok(start.names > 20, 'character has facial blendshapes');
   assert.ok(start.gnm, 'GNM Face toolbar button exists');
   assert.equal(start.preset, 'The Beach Boss', 'the first visit opens the user-made Beach Boss character');
   assert.equal(start.seed, 234769, 'the preset keeps the shared character seed'); assert.equal(start.presetOption, true, 'the preset is available in the header preset picker');
+  assert.equal(start.playing, 'bind', 'the first visit opens on Bind pose instead of playing Idle'); assert.equal(start.activeAnim, 'Bind pose', 'the Bind pose quick button is highlighted');
   assert.ok(start.ready.includes('Beach Boss'), 'the quick-build ready-made row offers the user-made character');
   assert.ok(start.ready.includes('Show all 79'), 'the preset count includes the new character');
   await c.shot(path.join(root, 'tests/artifacts/gnm-default-character.png'));
@@ -76,7 +77,8 @@ try {
   await c.eval("document.getElementById('face').click(); true"); await sleep(400);
   await c.eval("__gnmMocap.startPreset('wink-l'); true"); await c.waitFor("__gnmMocap.source==='preset'", 5000);
   // Give the Viewer a frame to receive the first preset weights; the exact timing varies with headless GPU speed.
-  await c.waitFor("(()=>{const g=__gnmMocap,n=g.faceNames,i=n.indexOf('eyeBlinkLeft');return g.weights[i]>.8 && ara.viewer.mesh.morphTargetInfluences[i]>.8;})()", 8000);
+  // The bind pose has its own natural blinks, so wait until BOTH eyelids show the asymmetric GNM wink.
+  await c.waitFor("(()=>{const g=__gnmMocap,n=g.faceNames,i=n.indexOf('eyeBlinkLeft'),r=n.indexOf('eyeBlinkRight'),inf=ara.viewer.mesh.morphTargetInfluences;return g.weights[i]>.8 && g.weights[r]<.05 && inf[i]>.8 && inf[r]<.05;})()", 10000);
   const wink = JSON.parse(await c.eval("JSON.stringify((()=>{const g=__gnmMocap,n=g.faceNames,i=x=>n.indexOf(x),inf=ara.viewer.mesh.morphTargetInfluences;return {left:g.weights[i('eyeBlinkLeft')],right:g.weights[i('eyeBlinkRight')],infLeft:inf[i('eyeBlinkLeft')],infRight:inf[i('eyeBlinkRight')],active:g.activeTargets,override:!!ara.viewer.faceOverride};})())"));
   console.log('GNM left wink:', JSON.stringify(wink));
   assert.ok(wink.left > 0.8 && wink.right < 0.05, 'preset left wink uses the character\'s left eyelid');
@@ -130,6 +132,12 @@ try {
   assert.ok(cam.running && cam.open && cam.backend && cam.video >= 2 && cam.cls.includes('gnm-camera-on'), 'Go Live opens the panel; camera capture, MediaPipe setup and preview are live');
   assert.ok(cam.topPressed === 'true' && /End live/.test(cam.topText) && /End live/.test(cam.panelText), 'both Go Live buttons switch to End live');
   assert.equal(cam.error, '', 'no tracker runtime error during startup');
+  await c.eval("Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));true"); await sleep(700);
+  const afterTabHidden = JSON.parse(await c.eval("JSON.stringify({hidden:document.hidden,presentation:__gnmMocap.presentation,source:__gnmMocap.source,running:__gnmMocap.tracker.running,liveMode:document.body.classList.contains('gnm-live-mode'),topText:document.getElementById('gnm-go-live').textContent.trim()})"));
+  console.log('Tab hidden:', JSON.stringify(afterTabHidden));
+  assert.equal(afterTabHidden.hidden, true); assert.equal(afterTabHidden.presentation, true); assert.equal(afterTabHidden.source, 'camera'); assert.equal(afterTabHidden.running, true); assert.equal(afterTabHidden.liveMode, true); assert.match(afterTabHidden.topText, /End live/);
+  await c.eval("delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); true"); await sleep(500);
+  assert.equal(await c.eval("__gnmMocap.presentation === true && __gnmMocap.source === 'camera' && __gnmMocap.tracker.running === true"), true, 'Go Live survives a tab switch and remains live on return');
 
   const clean = JSON.parse(await c.eval("JSON.stringify({body:document.body.classList.contains('gnm-live-mode'),liveDisplay:getComputedStyle(document.getElementById('gnm-live-ui')).display,views:document.querySelectorAll('.gnm-live-view').length,active:document.querySelector('.gnm-live-view.is-active')?.dataset.view,hidden:['panel','anim-bar','view-hud','export','gnm-panel','ask-ara'].map(id=>{const e=document.getElementById(id);return !e||getComputedStyle(e).display==='none'}),rect:(()=>{const r=document.getElementById('viewport').getBoundingClientRect();return [Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)];})(),win:[innerWidth,innerHeight],controls:ara.viewer.controls.enabled,viewerLive:ara.viewer.liveView})"));
   console.log('Clean Go Live shell:', JSON.stringify(clean));
@@ -155,7 +163,7 @@ try {
   // Both dropdowns live in the header; camera views still have their quick buttons.
   const choiceData = JSON.parse(await c.eval("JSON.stringify({camera:[...document.getElementById('gnm-live-camera-select').options].map(o=>[o.value,o.textContent]),animation:[...document.getElementById('gnm-live-animation-select').options].map(o=>({value:o.value,label:o.textContent,group:o.parentElement?.label??''})),scene:[...document.getElementById('gnm-live-scene-select').options].map(o=>({value:o.value,label:o.textContent,group:o.parentElement?.label??''}))})"));
   const clipOptions = choiceData.animation.filter((o) => o.value !== 'bind');
-  console.log('Go Live dropdowns:', JSON.stringify({ camera: choiceData.camera.map(([v])=>v), clips: clipOptions.length, pinned: clipOptions.filter((o)=>/^Shift\+A /.test(o.label)).map((o)=>o.label), scenes: choiceData.scene.length }));
+  console.log('Go Live dropdowns:', JSON.stringify({ camera: choiceData.camera.map(([v])=>v), clips: clipOptions.length, pinned: clipOptions.filter((o)=>/^Shift\+/.test(o.label)).map((o)=>o.label), scenes: choiceData.scene.length }));
   const cameraChoices = [...'1234567890', 'desk', 'selfie', 'hero', 'guest', 'profile', 'runway'];
   assert.deepEqual(choiceData.camera.map(([v]) => v), cameraChoices, 'the camera dropdown offers the ten shortcut views plus six extra views');
   assert.equal(clipOptions.length, 261, 'the animation dropdown lists all 261 built-in animations');
@@ -164,10 +172,10 @@ try {
   assert.equal(choiceData.scene[0].value, ''); assert.ok(choiceData.scene.slice(1).every((o) => o.group));
   const shortcutIds = ['idle', 'talk', 'talk_gestures', 'wave', 'cheer', 'laugh', 'clap', 'dance_groove', 'dance_bounce', 'model_walk'];
   const sceneShortcutIds = ['portrait', 'cyclorama', 'art-gallery', 'photo-loft', 'bedroom', 'living-room', 'office', 'recording-studio', 'city-rooftop', ''];
-  const pinned = Object.fromEntries(clipOptions.filter((o) => /^Shift\+A /.test(o.label)).map((o) => [o.value, /^Shift\+A (\d)/.exec(o.label)[1]]));
-  assert.deepEqual(pinned, Object.fromEntries(shortcutIds.map((id, i) => [id, String((i + 1) % 10)])), 'the ten Shift+A animation shortcuts are pinned in the dropdown');
-  const pinnedScenes = Object.fromEntries(choiceData.scene.filter((o) => /^Shift\+S /.test(o.label)).map((o) => [o.value, /^Shift\+S (\d)/.exec(o.label)[1]]));
-  assert.deepEqual(pinnedScenes, Object.fromEntries(sceneShortcutIds.map((id, i) => [id, String((i + 1) % 10)])), 'the ten Shift+S shortcuts are pinned in the scene dropdown');
+  const pinned = Object.fromEntries(clipOptions.filter((o) => /^Shift\+/.test(o.label)).map((o) => [o.value, /^Shift\+(\d)/.exec(o.label)[1]]));
+  assert.deepEqual(pinned, Object.fromEntries(shortcutIds.map((id, i) => [id, String((i + 1) % 10)])), 'the ten Shift+number animation shortcuts are pinned in the dropdown');
+  const pinnedScenes = Object.fromEntries(choiceData.scene.filter((o) => /^S→/.test(o.label)).map((o) => [o.value, /^S→(\d)/.exec(o.label)[1]]));
+  assert.deepEqual(pinnedScenes, Object.fromEntries(sceneShortcutIds.map((id, i) => [id, String((i + 1) % 10)])), 'the ten S-then-number shortcuts are pinned in the scene dropdown');
 
   const pickAnimation = async (id) => {
     await c.eval(`(()=>{const s=document.getElementById('gnm-live-animation-select');s.value=${JSON.stringify(id)};s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
@@ -182,24 +190,23 @@ try {
   assert.equal(await c.eval("document.getElementById('gnm-live-animation-select').value"), 'wave', 'choosing any animation in the full dropdown updates the header select');
   await pickAnimation('idle'); await sleep(250);
 
-  const pressPrefix = async (key, code, vk) => { await pressKey(key, code, vk, '', 8); await sleep(140); };
+  const shiftSymbols = { '1': '!', '2': '@', '3': '#', '4': '$', '5': '%', '6': '^', '7': '&', '8': '*', '9': '(', '0': ')' };
+  const pressShiftDigit = async (key, index) => { await pressKey(shiftSymbols[key], `Digit${key}`, 48 + index, '', 8); await sleep(150); };
   await pressKey('4', 'Digit4', 52, '4'); await sleep(180);
   assert.equal(await c.eval("__gnmMocap.liveView"), '4', 'plain digits select a camera view by default');
   const viewBeforeAnimations = await c.eval("__gnmMocap.liveView");
-  await pressPrefix('A', 'KeyA', 65);
-  const animationMode = JSON.parse(await c.eval("JSON.stringify({mode:__gnmMocap.liveNumberMode,indicator:document.getElementById('gnm-live-number-mode').textContent,first:document.querySelector('.gnm-live-view span').textContent})"));
-  assert.deepEqual(animationMode, { mode: 'animation', indicator: 'Numbers: Animations', first: 'Idle' }, 'Shift+A switches the number keys to animations');
+  assert.equal(await c.eval("document.querySelector('.gnm-live-view span').textContent"), 'Chatting', 'number buttons stay camera views');
+  assert.match(await c.eval("document.getElementById('gnm-live-number-mode').textContent"), /^1–0 Views · Shift\+1–0 Animations · S→1–0 Scenes$/);
   for (const [i, key] of [...'1234567890'].entries()) {
-    await pressKey(key, `Digit${key}`, 48 + i, key); await sleep(150);
+    await pressShiftDigit(key, i);
     const got = JSON.parse(await c.eval("JSON.stringify({id:__gnmMocap.liveAnimation,select:document.getElementById('gnm-live-animation-select').value,playing:ara.viewer.playing?.id??'bind',view:__gnmMocap.liveView})"));
-    assert.equal(got.id, shortcutIds[i], `Shift+A, then ${key} selects ${shortcutIds[i]}`);
+    assert.equal(got.id, shortcutIds[i], `Shift+${key} selects ${shortcutIds[i]}`);
     assert.equal(got.select, shortcutIds[i]); assert.equal(got.playing, shortcutIds[i]);
   }
-  assert.equal(await c.eval("__gnmMocap.liveView"), viewBeforeAnimations, 'numbers in animation mode never change the camera view');
-  console.log('Shift+A animation shortcuts:', shortcutIds.join(' | '));
+  assert.equal(await c.eval("__gnmMocap.liveView"), viewBeforeAnimations, 'Shift+number animations never change the camera view');
+  assert.equal(await c.eval("document.querySelector('.gnm-live-view span').textContent"), 'Chatting', 'Shift+number animations do not relabel the camera buttons');
+  console.log('Shift+number animation shortcuts:', shortcutIds.join(' | '));
   await pickAnimation('idle'); await sleep(350);
-  await pressPrefix('V', 'KeyV', 86);
-  assert.equal(await c.eval("__gnmMocap.liveNumberMode"), 'view', 'Shift+V returns the number keys to camera views');
   await pressKey('1', 'Digit1', 49, '1'); await sleep(180);
 
   // Operator-style follow: eases with the head's position and pans only partway with its yaw.
@@ -249,19 +256,20 @@ try {
   assert.equal(await c.eval("document.getElementById('gnm-live-shortcuts-dialog').open"), false, 'Escape closes the shortcut editor');
   assert.equal(await c.eval("__gnmMocap.presentation"), true, 'closing the editor with Escape stays in Go Live');
   await pressKey('1', 'Digit1', 49, '1'); await sleep(180);
-  await pressPrefix('A', 'KeyA', 65);
-  await pressKey('1', 'Digit1', 49, '1'); await sleep(180);
+  await pressShiftDigit('1', 0); await sleep(180);
   const remappedPlay = JSON.parse(await c.eval("JSON.stringify({view:__gnmMocap.liveView,animation:__gnmMocap.liveAnimation})"));
-  assert.deepEqual(remappedPlay, { view: 'desk', animation: 'sit_idle' }, 'the remapped numbers take effect immediately after Shift+V and Shift+A');
-  await pressPrefix('S', 'KeyS', 83);
+  assert.deepEqual(remappedPlay, { view: 'desk', animation: 'sit_idle' }, 'the remapped 1 and Shift+1 shortcuts take effect immediately');
+  await pressKey('s', 'KeyS', 83, 's'); await sleep(100);
+  assert.equal(await c.eval("__gnmMocap.sceneArmed"), true); assert.equal(await c.eval("document.getElementById('gnm-live-number-mode').textContent"), 'Scene: press 1–0');
   await pressKey('1', 'Digit1', 49, '1');
   await c.waitFor("__gnmMocap.liveScene==='beach' && ara.viewer.liveScene==='beach'", 30000); await sleep(250);
   const remappedScene = JSON.parse(await c.eval("JSON.stringify({scene:__gnmMocap.liveScene,viewer:ara.viewer.liveScene,background:'#'+ara.viewer.scene.background.getHexString(),sets:ara.viewer.scene.children.filter(c=>String(c.name).startsWith('go-live:')).map(c=>c.name),floor:ara.viewer.floor.ground.visible})"));
   console.log('Scene shortcut (beach):', JSON.stringify(remappedScene));
   assert.equal(remappedScene.viewer, 'beach'); assert.notEqual(remappedScene.background, '#18181b'); assert.deepEqual(remappedScene.sets, ['go-live:beach']); assert.equal(remappedScene.floor, false);
+  assert.equal(await c.eval("__gnmMocap.sceneArmed === false && __gnmMocap.sceneLoading === false"), true, 'S+number resolves one scene and returns the digits to camera views');
+  await pressKey('s', 'KeyS', 83, 's'); await sleep(100);
   await pressKey('0', 'Digit0', 48, '0');
   await c.waitFor("__gnmMocap.liveScene==='' && ara.viewer.liveScene===null", 10000); await sleep(200);
-  await pressPrefix('V', 'KeyV', 86);
   await c.eval("document.getElementById('gnm-live-shortcuts').click(); true"); await sleep(160);
   await c.eval("document.getElementById('gnm-live-shortcuts-defaults').click(); true"); await sleep(220);
   const restored = JSON.parse(await c.eval("JSON.stringify({camera:__gnmMocap.liveCameraShortcuts,animation:__gnmMocap.liveAnimationShortcuts,scene:__gnmMocap.liveSceneShortcuts,stored:JSON.parse(localStorage.getItem('3dgen.goLiveShortcuts.v1')),cameraSelects:[...document.querySelectorAll('#gnm-live-camera-shortcuts select')].map(s=>s.value),animationSelects:[...document.querySelectorAll('#gnm-live-animation-shortcuts select')].map(s=>s.value),sceneSelects:[...document.querySelectorAll('#gnm-live-scene-shortcuts select')].map(s=>s.value)})"));
@@ -293,6 +301,13 @@ try {
   assert.ok(Math.abs(resizedSelfView.width - (movedSelfView.width + 70)) <= 2, 'dragging the corner resizes the self-view width');
   assert.ok(Math.abs(resizedSelfView.width / resizedSelfView.height - 16 / 9) < 0.03, 'the self-view keeps its 16:9 shape');
   assert.ok(resizedSelfView.stored && JSON.parse(resizedSelfView.stored).width === resizedSelfView.width, 'the resized dimensions are remembered');
+  const selfViewBeforeMax = JSON.parse(await c.eval("JSON.stringify((()=>{const r=document.getElementById('gnm-live-selfview-box').getBoundingClientRect();return {left:Math.round(r.left),top:Math.round(r.top),width:Math.round(r.width),height:Math.round(r.height)};})())"));
+  await dragMouse(selfViewBeforeMax.left + selfViewBeforeMax.width / 2, selfViewBeforeMax.top + selfViewBeforeMax.height / 2, selfViewBeforeMax.left + selfViewBeforeMax.width / 2 - 600, selfViewBeforeMax.top + selfViewBeforeMax.height / 2);
+  selfieHandle = JSON.parse(await c.eval("JSON.stringify((()=>{const r=document.getElementById('gnm-live-selfview-resize').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})())"));
+  await dragMouse(selfieHandle.x, selfieHandle.y, 1498, selfieHandle.y);
+  const maxSelfView = JSON.parse(await c.eval("JSON.stringify((()=>{const r=document.getElementById('gnm-live-selfview-box').getBoundingClientRect();return {width:Math.round(r.width),height:Math.round(r.height),right:Math.round(r.right),bottom:Math.round(r.bottom)};})())"));
+  assert.equal(maxSelfView.width, 750, 'the self-view can grow to half the window width on a 1500px display');
+  assert.ok(maxSelfView.right <= 1500 && maxSelfView.bottom <= 960 && Math.abs(maxSelfView.width / maxSelfView.height - 16 / 9) < 0.03, 'the larger self-view stays inside the window with its 16:9 shape');
   selfieHandle = JSON.parse(await c.eval("JSON.stringify((()=>{const r=document.getElementById('gnm-live-selfview-resize').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})())"));
   await dragMouse(selfieHandle.x, selfieHandle.y, 5, selfieHandle.y);
   assert.equal(Math.round(await c.eval("document.getElementById('gnm-live-selfview-box').getBoundingClientRect().width")), 140, 'the self-view has a minimum size');
@@ -336,19 +351,23 @@ try {
   console.log('Screenshot: tests/artifacts/gnm-go-live.png');
   assert.equal(await c.eval("__gnmMocap.tracker.running === true && __gnmMocap.source === 'camera'"), true, 'the webcam stays live while switching camera views');
   await pressKey('0', 'Digit0', 48, '0'); await sleep(200);
-  await pressPrefix('S', 'KeyS', 83);
+  await pressKey('s', 'KeyS', 83, 's'); await sleep(100);
+  assert.equal(await c.eval("document.getElementById('gnm-live-number-mode').textContent"), 'Scene: press 1–0');
   await pressKey('3', 'Digit3', 51, '3');
-  await c.waitFor("__gnmMocap.liveScene==='art-gallery' && ara.viewer.liveScene==='art-gallery' && __gnmMocap.liveNumberMode==='scene'", 30000); await sleep(900);
+  await c.waitFor("__gnmMocap.liveScene==='art-gallery' && __gnmMocap.sceneLoading===true", 5000);
+  assert.match(await c.eval("document.getElementById('gnm-live-number-mode').textContent"), /^Loading Art gallery/);
+  await c.waitFor("ara.viewer.liveScene==='art-gallery' && __gnmMocap.sceneLoading===false", 30000); await sleep(900);
   const sceneShot = JSON.parse(await c.eval("JSON.stringify({scene:__gnmMocap.liveScene,select:document.getElementById('gnm-live-scene-select').value,button:document.querySelector('.gnm-live-view.is-active span')?.textContent||'',background:'#'+ara.viewer.scene.background.getHexString(),fog:!!ara.viewer.scene.fog,floor:ara.viewer.floor.ground.visible,sets:ara.viewer.scene.children.filter(c=>String(c.name).startsWith('go-live:')).map(c=>c.name),view:__gnmMocap.liveView,anim:__gnmMocap.liveAnimation})"));
   console.log('Scene active:', JSON.stringify(sceneShot));
   assert.equal(sceneShot.select, 'art-gallery'); assert.equal(sceneShot.floor, false); assert.equal(sceneShot.fog, true); assert.deepEqual(sceneShot.sets, ['go-live:art-gallery']);
   await c.shot(path.join(root, 'tests/artifacts/gnm-go-live-scene.png'));
   console.log('Screenshot: tests/artifacts/gnm-go-live-scene.png');
+  await pressKey('s', 'KeyS', 83, 's'); await sleep(100);
   await pressKey('0', 'Digit0', 48, '0');
   await c.waitFor("__gnmMocap.liveScene==='' && ara.viewer.liveScene===null", 10000); await sleep(400);
   const sceneOff = JSON.parse(await c.eval("JSON.stringify({background:'#'+ara.viewer.scene.background.getHexString(),fog:!!ara.viewer.scene.fog,floor:ara.viewer.floor.ground.visible,grid:ara.viewer.floor.grid.visible,exposure:ara.viewer.renderer.toneMappingExposure,scene:__gnmMocap.liveScene})"));
-  assert.deepEqual(sceneOff, { background: '#18181b', fog: false, floor: true, grid: true, exposure: 1.1, scene: '' }, 'pressing 0 in scene mode restores the plain builder stage');
-  await pressPrefix('V', 'KeyV', 86); await pressKey('1', 'Digit1', 49, '1'); await sleep(350);
+  assert.deepEqual(sceneOff, { background: '#18181b', fog: false, floor: true, grid: true, exposure: 1.1, scene: '' }, 'S then 0 restores the plain builder stage');
+  await pressKey('1', 'Digit1', 49, '1'); await sleep(350);
   await pressKey('c', 'KeyC', 67, 'c'); await sleep(450);
   await c.waitFor("!document.getElementById('gnm-live-selfview-box').hidden && document.getElementById('gnm-live-selfview-video').readyState>=2", 5000);
   await c.shot(path.join(root, 'tests/artifacts/gnm-go-live-selfview.png'));
@@ -357,14 +376,14 @@ try {
 
   await pressKey('Escape', 'Escape', 27, ''); await sleep(550);
   await c.waitFor("__gnmMocap.source==='idle' && __gnmMocap.presentation===false && !document.body.classList.contains('gnm-live-mode')", 5000);
-  const escaped = JSON.parse(await c.eval("JSON.stringify({open:__gnmMocap.open,presentation:__gnmMocap.presentation,body:document.body.classList.contains('gnm-live-mode'),liveDisplay:getComputedStyle(document.getElementById('gnm-live-ui')).display,anim:getComputedStyle(document.getElementById('anim-bar')).display,panel:getComputedStyle(document.getElementById('panel')).display,viewerLive:ara.viewer.liveView,controls:ara.viewer.controls.enabled,up:ara.viewer.camera.up.toArray().map(v=>+v.toFixed(3)),selfieHidden:document.getElementById('gnm-live-selfview-box').hidden,selfieStream:!!document.getElementById('gnm-live-selfview-video').srcObject,selfiePressed:document.getElementById('gnm-live-selfview').getAttribute('aria-pressed'),topPressed:document.getElementById('gnm-go-live').getAttribute('aria-pressed'),topText:document.getElementById('gnm-go-live').textContent.trim(),viewerScene:ara.viewer.liveScene,scene:__gnmMocap.liveScene,numberMode:__gnmMocap.liveNumberMode})"));
+  const escaped = JSON.parse(await c.eval("JSON.stringify({open:__gnmMocap.open,presentation:__gnmMocap.presentation,body:document.body.classList.contains('gnm-live-mode'),liveDisplay:getComputedStyle(document.getElementById('gnm-live-ui')).display,anim:getComputedStyle(document.getElementById('anim-bar')).display,panel:getComputedStyle(document.getElementById('panel')).display,viewerLive:ara.viewer.liveView,controls:ara.viewer.controls.enabled,up:ara.viewer.camera.up.toArray().map(v=>+v.toFixed(3)),selfieHidden:document.getElementById('gnm-live-selfview-box').hidden,selfieStream:!!document.getElementById('gnm-live-selfview-video').srcObject,selfiePressed:document.getElementById('gnm-live-selfview').getAttribute('aria-pressed'),topPressed:document.getElementById('gnm-go-live').getAttribute('aria-pressed'),topText:document.getElementById('gnm-go-live').textContent.trim(),viewerScene:ara.viewer.liveScene,scene:__gnmMocap.liveScene,sceneArmed:__gnmMocap.sceneArmed})"));
   console.log('Escape / leave Go Live:', JSON.stringify(escaped));
   assert.equal(escaped.presentation, false); assert.equal(escaped.body, false);
   assert.equal(escaped.liveDisplay, 'none'); assert.notEqual(escaped.anim, 'none'); assert.notEqual(escaped.panel, 'none');
   assert.equal(escaped.open, false); assert.equal(escaped.viewerLive, null); assert.equal(escaped.controls, true);
   assert.deepEqual(escaped.up, [0, 1, 0], 'leaving Go Live restores the camera up axis for OrbitControls');
   assert.equal(escaped.selfieHidden, true); assert.equal(escaped.selfieStream, false); assert.equal(escaped.selfiePressed, 'false');
-  assert.equal(escaped.viewerScene, null); assert.equal(escaped.scene, ''); assert.equal(escaped.numberMode, 'view');
+  assert.equal(escaped.viewerScene, null); assert.equal(escaped.scene, ''); assert.equal(escaped.sceneArmed, false);
   assert.equal(escaped.topPressed, 'false'); assert.match(escaped.topText, /Go Live/);
   await sleep(300);
   assert.equal(await c.eval("__gnmMocap.tracker.running"), false, 'Stop releases the webcam');

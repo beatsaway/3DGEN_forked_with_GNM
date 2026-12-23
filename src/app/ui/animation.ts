@@ -21,8 +21,8 @@ export function animationBar(ctx: Ctx): { playClip: (id: string) => void; setAct
     className: 'anim-progress', role: 'progressbar', ariaLabel: 'Animation playback progress',
     title: 'Animation playback progress — loops with the current clip. This is not a download or loading bar.',
   }, el('div'));
-  // Idle plays by default ("rigged idle").
-  let activeClip = 'idle';
+  // Open on the neutral bind pose so the raw character and face capture are visible before an animation is chosen.
+  let activeClip = 'bind';
   const animButtons = new Map<string, HTMLButtonElement>();
 
   const playClip = (id: string) => {
@@ -43,6 +43,7 @@ export function animationBar(ctx: Ctx): { playClip: (id: string) => void; setAct
     animButtons.set(id, b);
     quick.append(b);
   }
+  animButtons.get(activeClip)?.classList.add('on');
   // Previous / next step through every clip in list order.
   const step = (d: number) => {
     const i = CLIPS.findIndex((c) => c.id === activeClip);

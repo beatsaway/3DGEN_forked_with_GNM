@@ -651,8 +651,8 @@ main.dropping::after { content: 'Drop a character model (GLB, glTF, VRM or FBX),
 .gnm-live-picker select:focus-visible { outline: 2px solid #ffb56f; outline-offset: 1px; }
 .gnm-live-views { flex: 1 0 100%; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 3px; overflow-x: auto; scrollbar-width: none; padding-top: 5px; border-top: 1px solid rgba(255, 255, 255, .08); }
 .gnm-live-views::-webkit-scrollbar { display: none; }
-.gnm-live-number-mode { flex: 0 0 auto; margin-right: 4px; padding: 3px 7px; border: 1px solid rgba(255, 190, 125, .25); border-radius: 999px; color: #ffd8a8; background: rgba(255, 170, 88, .1); font-size: 9px; font-weight: 650; letter-spacing: .04em; white-space: nowrap; }
-.gnm-live-number-mode[data-mode="animation"] { color: #b9d7ff; border-color: rgba(120, 170, 255, .35); background: rgba(100, 150, 255, .13); }
+.gnm-live-number-mode { flex: 0 0 auto; margin-right: 4px; padding: 3px 7px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px; color: #b9c0c4; background: rgba(255, 255, 255, .045); font-size: 9px; font-weight: 650; letter-spacing: .04em; white-space: nowrap; }
+.gnm-live-number-mode[data-mode="loading"] { color: #ffd8a8; border-color: rgba(255, 190, 125, .25); background: rgba(255, 170, 88, .1); }
 .gnm-live-number-mode[data-mode="scene"] { color: #bdebd8; border-color: rgba(80, 200, 160, .35); background: rgba(64, 185, 147, .12); }
 .gnm-live-view {
   flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border-radius: 7px;
