@@ -699,7 +699,7 @@ main.dropping::after { content: 'Drop a character model (GLB, glTF, VRM or FBX),
 .gnm-live-selfview-video[hidden] { display: none; }
 .gnm-live-shortcuts-dialog {
   width: min(920px, calc(100vw - 32px)); max-height: min(86vh, 760px); padding: 0; border: 1px solid rgba(255, 255, 255, .16);
-  border-radius: 16px; background: #111319; color: #f2f4f5; box-shadow: 0 24px 70px rgba(0, 0, 0, .6);
+  border-radius: 16px; background: #111319; color: #f2f4f5; box-shadow: 0 24px 70px rgba(0, 0, 0, .6); pointer-events: auto;
 }
 .gnm-live-shortcuts-dialog::backdrop { background: rgba(0, 0, 0, .68); }
 .gnm-live-shortcuts-form { display: flex; flex-direction: column; max-height: inherit; }
