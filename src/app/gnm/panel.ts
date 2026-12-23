@@ -29,7 +29,7 @@ const LIVE_SHORTCUT_KEYS = [...'1234567890'];
 const DEFAULT_LIVE_CAMERA_SHORTCUTS = [...LIVE_SHORTCUT_KEYS];
 /** The ten default animation slots; the full 261-clip list is in the Animation dropdown. */
 const DEFAULT_LIVE_ANIMATION_SHORTCUTS = ['idle', 'talk', 'talk_gestures', 'wave', 'cheer', 'laugh', 'clap', 'dance_groove', 'dance_bounce', 'model_walk'] as const;
-/** Ten lightweight Studio backdrops; 0 is the plain builder stage. The Scene dropdown has all 75 sets. */
+/** Ten lightweight Studio backdrops; 0 is the chroma-green studio screen. The Scene dropdown has all 75 sets. */
 const DEFAULT_LIVE_SCENE_SHORTCUTS = ['portrait', 'cyclorama', 'art-gallery', 'photo-loft', 'bedroom', 'living-room', 'office', 'recording-studio', 'city-rooftop', ''] as const;
 /** The first ten ready-made characters, in the same order as Quick build's list. */
 const LIVE_CHARACTER_NAMES = Object.keys(PRESETS);
@@ -213,7 +213,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
       syncLiveSelectors();
     }
   });
-  liveSceneSelect.append(new Option('Studio backdrop (none)', ''));
+  liveSceneSelect.append(new Option('Green screen', ''));
   const liveSceneGroups = new Map<string, HTMLOptGroupElement>();
   for (const scene of SETS) {
     let group = liveSceneGroups.get(scene.category);
@@ -234,7 +234,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
     return ctx.viewer.playing?.id ?? 'bind';
   }
   function liveSceneLabel(key: string): string {
-    return key ? LIVE_SCENE_NAMES.get(key) ?? key : 'Studio backdrop';
+    return key ? LIVE_SCENE_NAMES.get(key) ?? key : 'Green screen';
   }
   function syncLiveShortcutHint(): void {
     const busy = sceneLoading || !!characterLoading;
@@ -295,7 +295,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
       option.textContent = digits.length ? `S→${digits.join('/')} · ${scene.name}` : scene.name;
     }
     const offDigits = LIVE_SHORTCUT_KEYS.filter((_, i) => liveSceneShortcuts[i] === '');
-    liveSceneSelect.options[0].textContent = offDigits.length ? `S→${offDigits.join('/')} · Studio backdrop (none)` : 'Studio backdrop (none)';
+    liveSceneSelect.options[0].textContent = offDigits.length ? `S→${offDigits.join('/')} · Green screen` : 'Green screen';
     updateLiveAnimationOptionLabels();
     syncLiveNumberButtons();
     syncShortcutDialogValues();
@@ -368,7 +368,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
     select.dataset.expanded = 'true';
   }
   function fillShortcutSceneSelect(select: HTMLSelectElement, selected: string) {
-    select.replaceChildren(new Option('Studio backdrop (none)', ''));
+    select.replaceChildren(new Option('Green screen', ''));
     const groups = new Map<string, HTMLOptGroupElement>();
     for (const scene of SETS) {
       let group = groups.get(scene.category);
@@ -535,8 +535,12 @@ export function gnmMocapPanel(ctx: Ctx): void {
     if (!presentation) { sceneLoading = false; syncLiveNumberButtons(); return; }
     sceneLoading = true;
     syncLiveNumberButtons();
+    ctx.viewer.setLiveBackdrop(false);
     void ctx.viewer.setLiveScene(safe || null).then(() => {
-      if (presentation && liveSceneKey === safe) { sceneLoading = false; syncLiveNumberButtons(); }
+      if (presentation && liveSceneKey === safe) {
+        if (!safe) ctx.viewer.setLiveBackdrop(true);
+        sceneLoading = false; syncLiveNumberButtons();
+      }
     }).catch(() => {
       if (liveSceneKey === safe) { liveSceneKey = ''; liveSceneSelect.value = ''; sceneLoading = false; syncLiveNumberButtons(); }
       say('That background scene could not be loaded.', true, true);

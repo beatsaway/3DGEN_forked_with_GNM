@@ -97,7 +97,7 @@ const wOf = (id: string) => {
   const mirrored = gnmLiveBrowWeights({ browOuterUpLeft: 1 }, true, 1.15);
   ok((mirrored.browOuterUpRight ?? 0) > 0.7 && (mirrored.browOuterUpLeft ?? 0) < 0.01, 'direct brow mirroring swaps the side-specific targets');
   const capped = gnmLiveBrowWeights({ browInnerUp: 1, browOuterUpLeft: 1, browOuterUpRight: 1, browDownLeft: 1, browDownRight: 1 }, false, 3);
-  ok((capped.browInnerUp ?? 0) <= 1.0000001 && (capped.browOuterUpLeft ?? 0) <= 1.0000001 && (capped.browDownLeft ?? 0) <= 1.0000001, 'direct brow targets are capped at full shape strength');
+  ok((capped.browInnerUp ?? 0) > 1.34 && (capped.browInnerUp ?? 0) <= 1.3500001 && (capped.browOuterUpLeft ?? 0) <= 1.3500001 && (capped.browDownLeft ?? 0) <= 1.3500001, 'direct brow targets use the 1.35 expressive overdrive cap');
   ok((gnmLiveBrowWeights({ browInnerUp: 0.5 }, false, 1).browInnerUp ?? 0) > 0.6, 'moderate brow input gets the expressive eyebrow boost');
   const authored = gnmFaceWeights(gnmExpression({ eyeWideLeft: 1, eyeWideRight: 1 }, false, 1.15), names);
   ok(at(authored, 'browInnerUp') > 0.2, 'preset/demo GNM brow coupling remains when direct brows are not used');

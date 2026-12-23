@@ -180,8 +180,8 @@ try {
   assert.deepEqual(choiceData.camera.map(([v]) => v), cameraChoices, 'the camera dropdown offers the ten shortcut views plus six extra views');
   assert.equal(clipOptions.length, 261, 'the animation dropdown lists all 261 built-in animations');
   assert.ok(choiceData.animation[0].value === 'bind' && clipOptions.every((o) => o.group), 'the all-animations list is categorised, with Bind pose as an extra utility choice');
-  assert.equal(choiceData.scene.length, 76, 'the scene dropdown lists all 75 Studio scenes plus the plain stage');
-  assert.equal(choiceData.scene[0].value, ''); assert.ok(choiceData.scene.slice(1).every((o) => o.group));
+  assert.equal(choiceData.scene.length, 76, 'the scene dropdown lists all 75 Studio scenes plus the green screen');
+  assert.equal(choiceData.scene[0].value, ''); assert.match(choiceData.scene[0].label, /Green screen$/); assert.ok(choiceData.scene.slice(1).every((o) => o.group));
   const shortcutIds = ['idle', 'talk', 'talk_gestures', 'wave', 'cheer', 'laugh', 'clap', 'dance_groove', 'dance_bounce', 'model_walk'];
   const sceneShortcutIds = ['portrait', 'cyclorama', 'art-gallery', 'photo-loft', 'bedroom', 'living-room', 'office', 'recording-studio', 'city-rooftop', ''];
   const defaultCharacterShortcuts = ['The Night Out', 'The Beach Boss', 'The Resort Guest', 'The Lifeguard', 'The Paramedic', 'The Nurse', 'The Doctor', 'The Lab Scientist', 'The Chef', 'The Photographer'];
@@ -384,9 +384,9 @@ try {
   console.log('Screenshot: tests/artifacts/gnm-go-live-scene.png');
   await pressKey('s', 'KeyS', 83, 's'); await sleep(100);
   await pressKey('0', 'Digit0', 48, '0');
-  await c.waitFor("__gnmMocap.liveScene==='' && ara.viewer.liveScene===null", 10000); await sleep(400);
-  const sceneOff = JSON.parse(await c.eval("JSON.stringify({background:'#'+ara.viewer.scene.background.getHexString(),fog:!!ara.viewer.scene.fog,floor:ara.viewer.floor.ground.visible,grid:ara.viewer.floor.grid.visible,exposure:ara.viewer.renderer.toneMappingExposure,scene:__gnmMocap.liveScene})"));
-  assert.deepEqual(sceneOff, { background: '#18181b', fog: false, floor: true, grid: true, exposure: 1.1, scene: '' }, 'S then 0 restores the plain builder stage');
+  await c.waitFor("__gnmMocap.liveScene==='' && ara.viewer.liveScene===null && ara.viewer.liveGreenScreen===true", 10000); await sleep(400);
+  const sceneOff = JSON.parse(await c.eval("JSON.stringify({background:'#'+ara.viewer.scene.background.getHexString(),fog:!!ara.viewer.scene.fog,floor:ara.viewer.floor.ground.visible,grid:ara.viewer.floor.grid.visible,exposure:ara.viewer.renderer.toneMappingExposure,scene:__gnmMocap.liveScene,green:ara.viewer.liveGreenScreen})"));
+  assert.deepEqual(sceneOff, { background: '#00b140', fog: false, floor: false, grid: false, exposure: 1.1, scene: '', green: true }, 'S then 0 shows the chroma-green studio screen');
   await pressKey('1', 'Digit1', 49, '1'); await sleep(350);
   await pressKey('Tab', 'Tab', 9, ''); await sleep(450);
   await c.waitFor("!document.getElementById('gnm-live-selfview-box').hidden && document.getElementById('gnm-live-selfview-video').readyState>=2", 5000);
@@ -409,7 +409,7 @@ try {
 
   await pressKey('Escape', 'Escape', 27, ''); await sleep(550);
   await c.waitFor("__gnmMocap.source==='idle' && __gnmMocap.presentation===false && !document.body.classList.contains('gnm-live-mode')", 5000);
-  const escaped = JSON.parse(await c.eval("JSON.stringify({open:__gnmMocap.open,presentation:__gnmMocap.presentation,body:document.body.classList.contains('gnm-live-mode'),liveDisplay:getComputedStyle(document.getElementById('gnm-live-ui')).display,anim:getComputedStyle(document.getElementById('anim-bar')).display,panel:getComputedStyle(document.getElementById('panel')).display,viewerLive:ara.viewer.liveView,controls:ara.viewer.controls.enabled,up:ara.viewer.camera.up.toArray().map(v=>+v.toFixed(3)),selfieHidden:document.getElementById('gnm-live-selfview-box').hidden,selfieStream:!!document.getElementById('gnm-live-selfview-video').srcObject,selfiePressed:document.getElementById('gnm-live-selfview').getAttribute('aria-pressed'),topPressed:document.getElementById('gnm-go-live').getAttribute('aria-pressed'),topText:document.getElementById('gnm-go-live').textContent.trim(),viewerScene:ara.viewer.liveScene,scene:__gnmMocap.liveScene,sceneArmed:__gnmMocap.sceneArmed,characterArmed:__gnmMocap.characterArmed})"));
+  const escaped = JSON.parse(await c.eval("JSON.stringify({open:__gnmMocap.open,presentation:__gnmMocap.presentation,body:document.body.classList.contains('gnm-live-mode'),liveDisplay:getComputedStyle(document.getElementById('gnm-live-ui')).display,anim:getComputedStyle(document.getElementById('anim-bar')).display,panel:getComputedStyle(document.getElementById('panel')).display,viewerLive:ara.viewer.liveView,controls:ara.viewer.controls.enabled,up:ara.viewer.camera.up.toArray().map(v=>+v.toFixed(3)),selfieHidden:document.getElementById('gnm-live-selfview-box').hidden,selfieStream:!!document.getElementById('gnm-live-selfview-video').srcObject,selfiePressed:document.getElementById('gnm-live-selfview').getAttribute('aria-pressed'),topPressed:document.getElementById('gnm-go-live').getAttribute('aria-pressed'),topText:document.getElementById('gnm-go-live').textContent.trim(),viewerScene:ara.viewer.liveScene,scene:__gnmMocap.liveScene,sceneArmed:__gnmMocap.sceneArmed,characterArmed:__gnmMocap.characterArmed,background:'#'+ara.viewer.scene.background.getHexString(),green:ara.viewer.liveGreenScreen,floor:ara.viewer.floor.ground.visible,grid:ara.viewer.floor.grid.visible})"));
   console.log('Escape / leave Go Live:', JSON.stringify(escaped));
   assert.equal(escaped.presentation, false); assert.equal(escaped.body, false);
   assert.equal(escaped.liveDisplay, 'none'); assert.notEqual(escaped.anim, 'none'); assert.notEqual(escaped.panel, 'none');
@@ -417,6 +417,7 @@ try {
   assert.deepEqual(escaped.up, [0, 1, 0], 'leaving Go Live restores the camera up axis for OrbitControls');
   assert.equal(escaped.selfieHidden, true); assert.equal(escaped.selfieStream, false); assert.equal(escaped.selfiePressed, 'false');
   assert.equal(escaped.viewerScene, null); assert.equal(escaped.scene, ''); assert.equal(escaped.sceneArmed, false); assert.equal(escaped.characterArmed, false);
+  assert.equal(escaped.background, '#18181b'); assert.equal(escaped.green, false); assert.equal(escaped.floor, true); assert.equal(escaped.grid, true);
   assert.equal(escaped.topPressed, 'false'); assert.match(escaped.topText, /Go Live/);
   await sleep(300);
   assert.equal(await c.eval("__gnmMocap.tracker.running"), false, 'Stop releases the webcam');

@@ -56,6 +56,7 @@ export const DEFAULT_LIVE_VIEW = '1';
 const LIVE_ANCHOR_FOLLOW = 3.0;
 const LIVE_YAW_FOLLOW = 0.22;
 const LIVE_YAW_RATE = 2.2;
+const LIVE_GREEN_SCREEN = '#00b140';
 
 /** three.js viewport that displays a generated Character. */
 export class Viewer {
@@ -138,6 +139,7 @@ export class Viewer {
   private liveSet: StudioSet | null = null;
   private liveSetId: string | null = null;
   private liveSetToken = 0;
+  private liveBackdropGreen = false;
   private disposeLiveSetGroup: ((group: THREE.Group) => void) | null = null;
 
   constructor(private canvas: HTMLCanvasElement, private textureUrl: (file: string) => string) {
@@ -520,6 +522,7 @@ export class Viewer {
    */
   setLiveCamera(key: string | null): void {
     if (!key) {
+      this.liveBackdropGreen = false;
       void this.setLiveScene(null);
       this.liveCameraKey = null;
       this.liveFilterReady = false;
@@ -556,6 +559,28 @@ export class Viewer {
 
   get liveScene(): string | null {
     return this.liveSetId;
+  }
+
+  get liveGreenScreen(): boolean {
+    return this.liveBackdropGreen;
+  }
+
+  /** Turn the plain Go Live stage into a chroma-green screen; sets keep their own background. */
+  setLiveBackdrop(green: boolean): void {
+    if (!this.liveSaved) { this.liveBackdropGreen = false; return; }
+    this.liveBackdropGreen = green;
+    if (this.liveSetId) return;
+    if (green) {
+      this.scene.background = new THREE.Color(LIVE_GREEN_SCREEN);
+      this.scene.fog = null;
+      this.renderer.toneMappingExposure = this.baseLook.exposure;
+      this.scene.environmentIntensity = this.baseLook.environmentIntensity;
+      this.keyLight.color.copy(this.baseLook.keyColor); this.keyLight.intensity = this.baseLook.keyIntensity;
+      this.rimLight.color.copy(this.baseLook.rimColor); this.rimLight.intensity = this.baseLook.rimIntensity;
+    } else {
+      this.restoreBaseLook();
+    }
+    this.syncFloorVisibility();
   }
 
   /** Show a Studio background during Go Live. The set code is loaded on demand; null restores the builder stage. */
@@ -623,9 +648,10 @@ export class Viewer {
 
   private syncFloorVisibility(): void {
     const swimming = this.clip?.category === 'Swimming';
+    const greenScreen = this.liveBackdropGreen && !this.liveSetId;
     this.floor.water.visible = swimming;
-    this.floor.ground.visible = !swimming && !this.liveSetId;
-    this.floor.grid.visible = !swimming && !this.liveSetId;
+    this.floor.ground.visible = !swimming && !this.liveSetId && !greenScreen;
+    this.floor.grid.visible = !swimming && !this.liveSetId && !greenScreen;
   }
 
   get liveView(): string | null {
