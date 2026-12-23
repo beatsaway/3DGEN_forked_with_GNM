@@ -651,6 +651,9 @@ main.dropping::after { content: 'Drop a character model (GLB, glTF, VRM or FBX),
 .gnm-live-picker select:focus-visible { outline: 2px solid #ffb56f; outline-offset: 1px; }
 .gnm-live-views { flex: 1 0 100%; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 3px; overflow-x: auto; scrollbar-width: none; padding-top: 5px; border-top: 1px solid rgba(255, 255, 255, .08); }
 .gnm-live-views::-webkit-scrollbar { display: none; }
+.gnm-live-number-mode { flex: 0 0 auto; margin-right: 4px; padding: 3px 7px; border: 1px solid rgba(255, 190, 125, .25); border-radius: 999px; color: #ffd8a8; background: rgba(255, 170, 88, .1); font-size: 9px; font-weight: 650; letter-spacing: .04em; white-space: nowrap; }
+.gnm-live-number-mode[data-mode="animation"] { color: #b9d7ff; border-color: rgba(120, 170, 255, .35); background: rgba(100, 150, 255, .13); }
+.gnm-live-number-mode[data-mode="scene"] { color: #bdebd8; border-color: rgba(80, 200, 160, .35); background: rgba(64, 185, 147, .12); }
 .gnm-live-view {
   flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border-radius: 7px;
   border: 1px solid transparent; background: transparent; color: #aeb7ba; font-size: 10.5px; line-height: 1; white-space: nowrap; cursor: pointer;
@@ -692,13 +695,25 @@ main.dropping::after { content: 'Drop a character model (GLB, glTF, VRM or FBX),
 }
 .gnm-live-exit kbd { padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, .17); background: rgba(255, 255, 255, .1); font: 600 10px ui-monospace, SFMono-Regular, Consolas, monospace; }
 .gnm-live-exit:hover { color: #fff; border-color: rgba(255, 140, 120, .6); background: rgba(255, 111, 97, .14); }
-.gnm-live-selfview-video {
+.gnm-live-selfview-box {
   position: fixed; right: 18px; bottom: 18px; z-index: 110; width: clamp(150px, 17vw, 250px); aspect-ratio: 16 / 9;
-  object-fit: cover; border: 0; border-radius: 8px; background: #000; pointer-events: none;
+  overflow: hidden; border-radius: 8px; background: #000; pointer-events: auto; touch-action: none; user-select: none; cursor: grab;
 }
-.gnm-live-selfview-video[hidden] { display: none; }
+.gnm-live-selfview-box[hidden] { display: none; }
+.gnm-live-selfview-box.is-positioned { right: auto; bottom: auto; }
+.gnm-live-selfview-box.is-dragging { cursor: grabbing; }
+.gnm-live-selfview-video { display: block; width: 100%; height: 100%; object-fit: cover; border: 0; background: #000; pointer-events: none; }
+.gnm-live-selfview-resize {
+  position: absolute; right: 0; bottom: 0; width: 24px; height: 24px; padding: 0; border: 0; background: transparent; cursor: nwse-resize; touch-action: none; opacity: .8;
+}
+.gnm-live-selfview-resize::after {
+  content: ""; position: absolute; right: 5px; bottom: 5px; width: 9px; height: 9px; border-right: 2px solid rgba(255, 255, 255, .9); border-bottom: 2px solid rgba(255, 255, 255, .9);
+  border-radius: 0 0 2px 0; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .85));
+}
+.gnm-live-selfview-box:hover .gnm-live-selfview-resize, .gnm-live-selfview-resize:focus-visible { opacity: 1; }
+.gnm-live-selfview-resize:focus-visible { outline: 2px solid #ffb56f; outline-offset: -3px; }
 .gnm-live-shortcuts-dialog {
-  width: min(920px, calc(100vw - 32px)); max-height: min(86vh, 760px); padding: 0; border: 1px solid rgba(255, 255, 255, .16);
+  width: min(1180px, calc(100vw - 32px)); max-height: min(86vh, 760px); padding: 0; border: 1px solid rgba(255, 255, 255, .16);
   border-radius: 16px; background: #111319; color: #f2f4f5; box-shadow: 0 24px 70px rgba(0, 0, 0, .6); pointer-events: auto;
 }
 .gnm-live-shortcuts-dialog::backdrop { background: rgba(0, 0, 0, .68); }
@@ -708,7 +723,7 @@ main.dropping::after { content: 'Drop a character model (GLB, glTF, VRM or FBX),
 .gnm-live-shortcuts-head p { margin: 0; max-width: 680px; color: #aeb7ba; font-size: 12px; line-height: 1.45; }
 .gnm-live-shortcuts-done { flex: 0 0 auto; padding: 6px 12px; border: 1px solid #ffb56f; border-radius: 6px; background: #ffb56f; color: #24140e; font-size: 12px; font-weight: 650; cursor: pointer; }
 .gnm-live-shortcuts-done:hover { background: #ffc487; }
-.gnm-live-shortcuts-columns { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 4px 20px 16px; }
+.gnm-live-shortcuts-columns { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; padding: 4px 20px 16px; }
 .gnm-live-shortcuts-columns h3 { margin: 0 0 8px; color: #aeb7ba; font-size: 10px; font-weight: 650; letter-spacing: .09em; text-transform: uppercase; }
 .gnm-live-shortcut-rows { display: grid; gap: 5px; }
 .gnm-live-shortcut-row { display: grid; grid-template-columns: 54px minmax(0, 1fr); align-items: center; gap: 8px; }
@@ -733,6 +748,7 @@ body.gnm-live-mode > main > #viewport { width: 100%; height: 100%; cursor: defau
   .gnm-live-views { justify-content: flex-start; }
   .gnm-live-collapse-label { display: none; }
   .gnm-live-exit span { display: none; }
+  .gnm-live-shortcuts-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
   .gnm-live-picker > span { display: none; }
@@ -752,5 +768,5 @@ body.gnm-live-mode > main > #viewport { width: 100%; height: 100%; cursor: defau
   .gnm-live-collapse { padding: 4px 6px; }
   .gnm-live-exit { padding: 4px 6px; }
   .gnm-live-shortcuts, .gnm-live-selfview { padding: 4px 5px; font-size: 9px; }
-  .gnm-live-selfview-video { right: 10px; bottom: 10px; width: clamp(130px, 40vw, 190px); }
+  .gnm-live-selfview-box { right: 10px; bottom: 10px; width: clamp(130px, 40vw, 190px); }
 }

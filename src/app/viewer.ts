@@ -9,6 +9,8 @@ import type { Character } from '../core/human';
 import { Animator, type Frame } from '../core/anim/evaluate';
 import type { Clip } from '../core/anim/clips';
 import { localTransform, quatOf } from '../core/rig/rig';
+import type { StudioSet } from '../studio/sets';
+import type { SetId } from '../studio/catalog';
 
 export interface LiveCameraView {
   key: string;
@@ -127,6 +129,16 @@ export class Viewer {
   private liveYaw = 0;
   private liveFilterReady = false;
   private liveLastTime = 0;
+  private keyLight!: THREE.DirectionalLight;
+  private rimLight!: THREE.DirectionalLight;
+  private readonly baseLook = {
+    background: new THREE.Color('#18181b'), exposure: 1.1, environmentIntensity: 0.55,
+    keyColor: new THREE.Color('#fff4ea'), rimColor: new THREE.Color('#b8c8ff'), keyIntensity: 2.4, rimIntensity: 1.2,
+  };
+  private liveSet: StudioSet | null = null;
+  private liveSetId: string | null = null;
+  private liveSetToken = 0;
+  private disposeLiveSetGroup: ((group: THREE.Group) => void) | null = null;
 
   constructor(private canvas: HTMLCanvasElement, private textureUrl: (file: string) => string) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -150,6 +162,8 @@ export class Viewer {
     const rim = new THREE.DirectionalLight('#b8c8ff', 1.2);
     rim.position.set(-2.5, 3, -3);
     this.scene.add(rim);
+    this.keyLight = key;
+    this.rimLight = rim;
 
     const ground = new THREE.Mesh(
       new THREE.CircleGeometry(4, 64).rotateX(-Math.PI / 2),
@@ -430,8 +444,7 @@ export class Viewer {
     this.updateStageProp(t);
     // Blood keeps spreading while the last pose holds.
     this.updateBlood(el);
-    const swimming = this.clip?.category === 'Swimming';
-    this.floor.water.visible = swimming;this.floor.ground.visible = this.floor.grid.visible = !swimming;
+    this.syncFloorVisibility();
     this.updateVehicle(frame,t);
     if (this.liveCameraKey) this.applyLiveCamera();
     this.onTick?.(this.clip, t);
@@ -507,6 +520,7 @@ export class Viewer {
    */
   setLiveCamera(key: string | null): void {
     if (!key) {
+      void this.setLiveScene(null);
       this.liveCameraKey = null;
       this.liveFilterReady = false;
       const saved = this.liveSaved;
@@ -538,6 +552,80 @@ export class Viewer {
     this.controls.enabled = false;
     this.controls.autoRotate = false;
     this.applyLiveCamera();
+  }
+
+  get liveScene(): string | null {
+    return this.liveSetId;
+  }
+
+  /** Show a Studio background during Go Live. The set code is loaded on demand; null restores the builder stage. */
+  async setLiveScene(key: string | null): Promise<void> {
+    const wanted = key || null;
+    const token = ++this.liveSetToken;
+    if (!wanted) {
+      this.clearLiveSet();
+      this.restoreBaseLook();
+      this.syncFloorVisibility();
+      return;
+    }
+    if (wanted === this.liveSetId) return;
+    if (!this.liveSaved) throw new Error('Go Live camera is not active.');
+    this.clearLiveSet();
+    try {
+      const [{ createSet, disposeSet }, { sceneById, isOutdoorScene }] = await Promise.all([
+        import('../studio/sets'), import('../studio/catalog'),
+      ]);
+      if (token !== this.liveSetToken) return;
+      this.disposeLiveSetGroup = disposeSet;
+      if (!sceneById.has(wanted as SetId)) throw new Error(`Unknown scene: ${wanted}`);
+      if (!this.liveSaved) return;
+      const set = createSet(wanted as SetId);
+      if (token !== this.liveSetToken || !this.liveSaved) { disposeSet(set.group); return; }
+      this.liveSet = set;
+      this.liveSetId = wanted;
+      set.group.name = `go-live:${wanted}`;
+      this.scene.add(set.group);
+      const night = sceneById.get(wanted as SetId)?.mood === 'night';
+      this.scene.background = new THREE.Color(set.background);
+      this.renderer.toneMappingExposure = set.exposure;
+      this.scene.environmentIntensity = night ? 0.22 : 0.5;
+      this.keyLight.color.set(set.key);
+      this.keyLight.intensity = night ? 1.7 : 3;
+      this.rimLight.color.set(set.fill);
+      this.rimLight.intensity = night ? 1.3 : 1.8;
+      const view = set.group.userData.viewDistance as [number, number] | undefined;
+      const outdoor = isOutdoorScene(wanted as SetId);
+      this.scene.fog = new THREE.Fog(set.background, ...(view ?? [outdoor ? 100 : wanted === 'runway' ? 10 : 14, outdoor ? 450 : wanted === 'runway' ? 35 : 60]));
+      this.syncFloorVisibility();
+    } catch (error) {
+      if (token === this.liveSetToken) { this.clearLiveSet(); this.restoreBaseLook(); this.syncFloorVisibility(); }
+      throw error;
+    }
+  }
+
+  private clearLiveSet(): void {
+    if (this.liveSet) {
+      if (this.disposeLiveSetGroup) this.disposeLiveSetGroup(this.liveSet.group);
+      else this.liveSet.group.removeFromParent();
+      this.liveSet = null;
+    }
+    this.liveSetId = null;
+  }
+
+  private restoreBaseLook(): void {
+    this.scene.background = this.baseLook.background.clone();
+    this.scene.fog = null;
+    this.renderer.toneMappingExposure = this.baseLook.exposure;
+    this.scene.environmentIntensity = this.baseLook.environmentIntensity;
+    this.keyLight.color.copy(this.baseLook.keyColor); this.keyLight.intensity = this.baseLook.keyIntensity;
+    this.rimLight.color.copy(this.baseLook.rimColor); this.rimLight.intensity = this.baseLook.rimIntensity;
+  }
+
+  private syncFloorVisibility(): void {
+    const swimming = this.clip?.category === 'Swimming';
+    this.floor.water.visible = swimming;
+    this.floor.ground.visible = !swimming && !this.liveSetId;
+    this.floor.grid.visible = !swimming && !this.liveSetId;
   }
 
   get liveView(): string | null {
