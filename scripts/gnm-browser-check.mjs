@@ -119,6 +119,12 @@ try {
   const browDown = JSON.parse(await c.eval("JSON.stringify((()=>{const g=__gnmMocap,n=g.faceNames,at=x=>+g.weights[n.indexOf(x)].toFixed(3);return {left:at('browDownLeft'),right:at('browDownRight'),inner:at('browInnerUp'),wide:at('eyeWideLeft')};})())"));
   console.log('Direct brow down + eye wide:', JSON.stringify(browDown));
   assert.ok(browDown.right > 0.4 && browDown.left < 0.02, 'live brow-down follows the right side only'); assert.ok(browDown.inner < 0.02 && browDown.wide > 0.4, 'wide eyes no longer raise the brows in direct-brow mode');
+  await c.eval("__gnmMocap.inject({eyeWideLeft:1,eyeSquintRight:1,noseSneerLeft:1}, null, true); true");
+  await c.waitFor("(()=>{const g=__gnmMocap,n=g.faceNames,at=x=>g.weights[n.indexOf(x)];return at('eyeWideLeft')>.6 && at('eyeWideRight')<.1 && at('eyeSquintRight')>.6 && at('eyeSquintLeft')<.05 && at('noseSneerLeft')>.6 && at('noseSneerRight')<.05;})()", 8000);
+  const sideEyes = JSON.parse(await c.eval("JSON.stringify((()=>{const g=__gnmMocap,n=g.faceNames,at=x=>+g.weights[n.indexOf(x)].toFixed(3);return {eyeWideL:at('eyeWideLeft'),eyeWideR:at('eyeWideRight'),eyeSquintL:at('eyeSquintLeft'),eyeSquintR:at('eyeSquintRight'),noseL:at('noseSneerLeft'),noseR:at('noseSneerRight')};})())"));
+  console.log('Direct side eye/nose:', JSON.stringify(sideEyes));
+  assert.ok(sideEyes.eyeWideL > 0.6 && sideEyes.eyeWideR < 0.1, 'eye-wide is driven independently on the left');
+  assert.ok(sideEyes.eyeSquintR > 0.6 && sideEyes.eyeSquintL < 0.05 && sideEyes.noseL > 0.6 && sideEyes.noseR < 0.05, 'eye-squint and nose-sneer follow their own sides');
 
   await c.eval("__gnmMocap.stop(); true"); await sleep(450);
   const stopped = JSON.parse(await c.eval("JSON.stringify({source:__gnmMocap.source,overrideNull:ara.viewer.faceOverride===null,active:__gnmMocap.activeTargets})"));
@@ -173,9 +179,9 @@ try {
   };
 
   // Both dropdowns live in the header; camera views still have their quick buttons.
-  const choiceData = JSON.parse(await c.eval("JSON.stringify({camera:[...document.getElementById('gnm-live-camera-select').options].map(o=>[o.value,o.textContent]),animation:[...document.getElementById('gnm-live-animation-select').options].map(o=>({value:o.value,label:o.textContent,group:o.parentElement?.label??''})),scene:[...document.getElementById('gnm-live-scene-select').options].map(o=>({value:o.value,label:o.textContent,group:o.parentElement?.label??''}))})"));
+  const choiceData = JSON.parse(await c.eval("JSON.stringify({camera:[...document.getElementById('gnm-live-camera-select').options].map(o=>[o.value,o.textContent]),animation:[...document.getElementById('gnm-live-animation-select').options].map(o=>({value:o.value,label:o.textContent,group:o.parentElement?.label??''})),scene:[...document.getElementById('gnm-live-scene-select').options].map(o=>({value:o.value,label:o.textContent,group:o.parentElement?.label??''})),character:[...document.getElementById('gnm-live-character-select').options].map(o=>({value:o.value,label:o.textContent}))})"));
   const clipOptions = choiceData.animation.filter((o) => o.value !== 'bind');
-  console.log('Go Live dropdowns:', JSON.stringify({ camera: choiceData.camera.map(([v])=>v), clips: clipOptions.length, pinned: clipOptions.filter((o)=>/^Shift\+/.test(o.label)).map((o)=>o.label), scenes: choiceData.scene.length }));
+  console.log('Go Live dropdowns:', JSON.stringify({ camera: choiceData.camera.map(([v])=>v), clips: clipOptions.length, pinned: clipOptions.filter((o)=>/^Shift\+/.test(o.label)).map((o)=>o.label), scenes: choiceData.scene.length, characters: choiceData.character.length, characterPinned: choiceData.character.filter((o)=>/^C→/.test(o.label)).map((o)=>o.label) }));
   const cameraChoices = [...'1234567890', 'desk', 'selfie', 'hero', 'guest', 'profile', 'runway'];
   assert.deepEqual(choiceData.camera.map(([v]) => v), cameraChoices, 'the camera dropdown offers the ten shortcut views plus six extra views');
   assert.equal(clipOptions.length, 261, 'the animation dropdown lists all 261 built-in animations');
@@ -185,6 +191,12 @@ try {
   const shortcutIds = ['idle', 'talk', 'talk_gestures', 'wave', 'cheer', 'laugh', 'clap', 'dance_groove', 'dance_bounce', 'model_walk'];
   const sceneShortcutIds = ['portrait', 'cyclorama', 'art-gallery', 'photo-loft', 'bedroom', 'living-room', 'office', 'recording-studio', 'city-rooftop', ''];
   const defaultCharacterShortcuts = ['The Night Out', 'The Beach Boss', 'The Resort Guest', 'The Lifeguard', 'The Paramedic', 'The Nurse', 'The Doctor', 'The Lab Scientist', 'The Chef', 'The Photographer'];
+  assert.equal(choiceData.character.length, 81, 'the Character dropdown offers all 80 presets plus the custom-character placeholder');
+  assert.equal(choiceData.character[0].value, '');
+  assert.equal(choiceData.character.find((o) => o.value === 'The Beach Boss').label, 'C→2 · The Beach Boss');
+  const pinnedCharacters = Object.fromEntries(choiceData.character.filter((o) => /^C→/.test(o.label)).map((o) => [o.value, /^C→(\d)/.exec(o.label)[1]]));
+  assert.deepEqual(pinnedCharacters, Object.fromEntries(defaultCharacterShortcuts.map((name, i) => [name, String((i + 1) % 10)])), 'the ten C-then-number character shortcuts are pinned in the dropdown');
+  assert.equal(await c.eval("document.getElementById('gnm-live-character-select').value"), 'The Beach Boss', 'the Character dropdown shows the current character');
   const pinned = Object.fromEntries(clipOptions.filter((o) => /^Shift\+/.test(o.label)).map((o) => [o.value, /^Shift\+(\d)/.exec(o.label)[1]]));
   assert.deepEqual(pinned, Object.fromEntries(shortcutIds.map((id, i) => [id, String((i + 1) % 10)])), 'the ten Shift+number animation shortcuts are pinned in the dropdown');
   const pinnedScenes = Object.fromEntries(choiceData.scene.filter((o) => /^S→/.test(o.label)).map((o) => [o.value, /^S→(\d)/.exec(o.label)[1]]));
@@ -401,11 +413,20 @@ try {
   await pressKey('1', 'Digit1', 49, '1');
   await c.waitFor("__gnmMocap.characterLoading==='The Night Out' && document.getElementById('gnm-live-number-mode').textContent === 'Loading Night Out…'", 10000);
   await c.waitFor("ara.store.current?.params?.name==='The Night Out' && __gnmMocap.characterLoading===null && document.getElementById('loading').hidden", 120000); await sleep(900);
-  const characterSwitch = JSON.parse(await c.eval("JSON.stringify({character:__gnmMocap.liveCharacter,built:ara.store.current.params.name,stats:document.getElementById('stats').textContent,presentation:__gnmMocap.presentation,source:__gnmMocap.source,running:__gnmMocap.tracker.running,view:__gnmMocap.liveView,scene:__gnmMocap.liveScene,selfie:document.getElementById('gnm-live-selfview').getAttribute('aria-pressed'),hint:document.getElementById('gnm-live-number-mode').textContent})"));
+  const characterSwitch = JSON.parse(await c.eval("JSON.stringify({character:__gnmMocap.liveCharacter,built:ara.store.current.params.name,select:document.getElementById('gnm-live-character-select').value,stats:document.getElementById('stats').textContent,presentation:__gnmMocap.presentation,source:__gnmMocap.source,running:__gnmMocap.tracker.running,view:__gnmMocap.liveView,scene:__gnmMocap.liveScene,selfie:document.getElementById('gnm-live-selfview').getAttribute('aria-pressed'),hint:document.getElementById('gnm-live-number-mode').textContent})"));
   console.log('Character shortcut (C then 1):', JSON.stringify(characterSwitch));
   assert.equal(characterSwitch.built, 'The Night Out'); assert.match(characterSwitch.stats, /196 cm .* 35 yrs/);
-  assert.equal(characterSwitch.presentation, true); assert.equal(characterSwitch.source, 'camera'); assert.equal(characterSwitch.running, true); assert.equal(characterSwitch.view, '1'); assert.equal(characterSwitch.scene, ''); assert.equal(characterSwitch.selfie, 'false');
+  assert.equal(characterSwitch.select, 'The Night Out'); assert.equal(characterSwitch.presentation, true); assert.equal(characterSwitch.source, 'camera'); assert.equal(characterSwitch.running, true); assert.equal(characterSwitch.view, '1'); assert.equal(characterSwitch.scene, ''); assert.equal(characterSwitch.selfie, 'false');
   assert.match(characterSwitch.hint, /1–0 Views .* C→1–0 Characters$/);
+
+  // The Character picker in the Go Live header changes the same current character as the C shortcuts.
+  await c.eval("(()=>{const s=document.getElementById('gnm-live-character-select');s.value='The Doctor';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()");
+  await c.waitFor("ara.store.current?.params?.name==='The Doctor' && __gnmMocap.characterLoading===null && document.getElementById('loading').hidden", 120000); await sleep(900);
+  const pickerSwitch = JSON.parse(await c.eval("JSON.stringify({character:__gnmMocap.liveCharacter,built:ara.store.current.params.name,select:document.getElementById('gnm-live-character-select').value,presentation:__gnmMocap.presentation,source:__gnmMocap.source,running:__gnmMocap.tracker.running,view:__gnmMocap.liveView,hint:document.getElementById('gnm-live-number-mode').textContent})"));
+  console.log('Character picker:', JSON.stringify(pickerSwitch));
+  assert.equal(pickerSwitch.built, 'The Doctor'); assert.equal(pickerSwitch.select, 'The Doctor'); assert.equal(pickerSwitch.character, 'The Doctor');
+  assert.equal(pickerSwitch.presentation, true); assert.equal(pickerSwitch.source, 'camera'); assert.equal(pickerSwitch.running, true); assert.equal(pickerSwitch.view, '1');
+  assert.match(pickerSwitch.hint, /C→1–0 Characters$/);
 
   await pressKey('Escape', 'Escape', 27, ''); await sleep(550);
   await c.waitFor("__gnmMocap.source==='idle' && __gnmMocap.presentation===false && !document.body.classList.contains('gnm-live-mode')", 5000);
@@ -475,6 +496,18 @@ try {
   await c.eval("document.querySelector('[data-k=\"surprise:defaults\"]').click(); true"); await sleep(250);
   assert.deepEqual((await scopeState()).filter((r) => r.checked).map((r) => r.id), defaultScopes, 'Defaults restores the full face + extras setup');
   assert.deepEqual(JSON.parse(await c.eval("localStorage.getItem('3dgen.surpriseScopes.v1')")), defaultScopes, 'the chosen groups are remembered');
+
+  // A normal landing visit starts Go Live and requests the camera automatically. Explicit
+  // task/debug hashes (such as #demo used above) and ?autolive=0 keep the builder first.
+  await c.send('Page.navigate', { url: `${appUrl}?autotest=${Date.now()}` }); await sleep(1200);
+  await c.waitFor("document.readyState==='complete' && window.__gnmMocap && __gnmMocap.presentation===true && __gnmMocap.tracker?.running===true && document.body.classList.contains('gnm-live-mode')", 150000);
+  const autoLive = JSON.parse(await c.eval("JSON.stringify({presentation:__gnmMocap.presentation,source:__gnmMocap.source,running:__gnmMocap.tracker.running,view:__gnmMocap.liveView,body:document.body.classList.contains('gnm-live-mode'),exit:!!document.getElementById('gnm-live-exit'),exitVisible:getComputedStyle(document.getElementById('gnm-live-exit')).display!=='none',camera:document.querySelector('#gnm-live-camera-select')?.value,character:document.getElementById('gnm-live-character-select')?.value})"));
+  console.log('Default landing auto Go Live:', JSON.stringify(autoLive));
+  assert.equal(autoLive.presentation, true); assert.equal(autoLive.source, 'camera'); assert.equal(autoLive.running, true); assert.equal(autoLive.body, true); assert.equal(autoLive.exit, true); assert.equal(autoLive.exitVisible, true);
+  await c.eval("document.getElementById('gnm-live-exit').click(); true"); await sleep(500);
+  await c.waitFor("__gnmMocap.presentation===false && __gnmMocap.source==='idle' && !document.body.classList.contains('gnm-live-mode')", 5000);
+  assert.equal(await c.eval("__gnmMocap.tracker.running"), false, 'Exit live from the auto-started landing releases the camera');
+  assert.match(await c.eval("document.getElementById('gnm-go-live').textContent.trim()"), /Go Live/);
 
   const hard = c.logs.filter((l) => (l.type === 'error' || l.type === 'exception') && !/XNNPACK|favicon|GL Driver Message/i.test(l.text));
   assert.deepEqual(hard, [], 'no application errors in browser console');

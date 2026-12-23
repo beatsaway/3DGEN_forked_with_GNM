@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { FACE_SHAPE_NAMES } from '../src/core/face';
 import {
-  SEMANTIC, DEMO_PERFORMANCES, gnmExpression, decodeSemantic, gnmFaceWeights, gnmLiveBrowWeights, CLASS_INDEX,
+  SEMANTIC, DEMO_PERFORMANCES, gnmExpression, decodeSemantic, gnmFaceWeights, gnmLiveBrowWeights, gnmLiveSideWeights, CLASS_INDEX,
 } from '../src/app/gnm/mapping';
 import { eulerFromMatrix } from '../src/app/gnm/tracker';
 
@@ -83,6 +83,8 @@ const wOf = (id: string) => {
     const w = gnmFaceWeights(phi, names, decodeSemantic(phi), false);
     const brows = gnmLiveBrowWeights(bs, mirror, gain);
     for (const [name, value] of Object.entries(brows)) { const i = names.indexOf(name); if (i >= 0) w[i] = value; }
+    const sides = gnmLiveSideWeights(bs, mirror, gain);
+    for (const [name, value] of Object.entries(sides)) { const i = names.indexOf(name); if (i >= 0) w[i] = value; }
     return w;
   };
   const at = (w: Float32Array, name: string) => w[names.indexOf(name)];
@@ -101,6 +103,14 @@ const wOf = (id: string) => {
   ok((gnmLiveBrowWeights({ browInnerUp: 0.5 }, false, 1).browInnerUp ?? 0) > 0.6, 'moderate brow input gets the expressive eyebrow boost');
   const authored = gnmFaceWeights(gnmExpression({ eyeWideLeft: 1, eyeWideRight: 1 }, false, 1.15), names);
   ok(at(authored, 'browInnerUp') > 0.2, 'preset/demo GNM brow coupling remains when direct brows are not used');
+  const wideLeft = direct({ eyeWideLeft: 1 });
+  ok(at(wideLeft, 'eyeWideLeft') > 0.9 && at(wideLeft, 'eyeWideRight') < 0.01, 'direct eye-wide follows only its own side');
+  const sidePair = direct({ eyeSquintRight: 1, noseSneerLeft: 1 });
+  ok(at(sidePair, 'eyeSquintRight') > 0.9 && at(sidePair, 'eyeSquintLeft') < 0.01 && at(sidePair, 'noseSneerLeft') > 0.9 && at(sidePair, 'noseSneerRight') < 0.01, 'direct eye-squint and nose-sneer follow only their own sides');
+  const sideMirror = gnmLiveSideWeights({ eyeWideLeft: 1, noseSneerRight: 1 }, true, 1.15);
+  ok((sideMirror.eyeWideRight ?? 0) > 0.9 && (sideMirror.eyeWideLeft ?? 0) < 0.01 && (sideMirror.noseSneerLeft ?? 0) > 0.9 && (sideMirror.noseSneerRight ?? 0) < 0.01, 'direct side eye/nose weights swap sides when mirrored');
+  const sideCapped = gnmLiveSideWeights({ eyeWideLeft: 1, eyeSquintRight: 1, noseSneerLeft: 1 }, false, 3);
+  ok((sideCapped.eyeWideLeft ?? 0) <= 1.0000001 && (sideCapped.eyeSquintRight ?? 0) <= 1.0000001 && (sideCapped.noseSneerLeft ?? 0) <= 1.0000001, 'direct side eye/nose weights stay within the normal 0..1 range');
 }
 {
   const identity = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];

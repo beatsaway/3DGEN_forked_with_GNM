@@ -14,7 +14,7 @@ import type { Ctx } from '../ui/context';
 import { LIVE_CAMERA_VIEWS, DEFAULT_LIVE_VIEW } from '../viewer';
 import {
   DEMO_PERFORMANCES, SEMANTIC, SEMANTIC_SHORT, clamp, decodeSemantic,
-  gnmExpression, gnmFaceWeights, gnmLiveBrowWeights, LIVE_BROW_SHAPES, type ShapeWeights,
+  gnmExpression, gnmFaceWeights, gnmLiveBrowWeights, gnmLiveSideWeights, LIVE_BROW_SHAPES, LIVE_SIDE_SHAPES, type ShapeWeights,
 } from './mapping';
 import { GnmHeadTheatre } from './solver';
 import { FaceMocap, eulerFromMatrix, type FaceFrame } from './tracker';
@@ -38,6 +38,7 @@ const LIVE_SHORTCUTS_KEY = '3dgen.goLiveShortcuts.v1';
 const SCENE_PREFIX_MS = 3000;
 const LIVE_SCENE_IDS = new Set<string>(SETS.map((scene) => scene.id));
 const LIVE_SCENE_NAMES = new Map<string, string>(SETS.map((scene) => [scene.id, scene.name]));
+const LIVE_DIRECT_SHAPES = [...LIVE_BROW_SHAPES, ...LIVE_SIDE_SHAPES] as const;
 
 function liveShortcutDigit(e: KeyboardEvent): string | null {
   const byCode = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
@@ -74,6 +75,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
   const liveCameraSelect = $id<HTMLSelectElement>('gnm-live-camera-select');
   const liveAnimationSelect = $id<HTMLSelectElement>('gnm-live-animation-select');
   const liveSceneSelect = $id<HTMLSelectElement>('gnm-live-scene-select');
+  const liveCharacterSelect = $id<HTMLSelectElement>('gnm-live-character-select');
   const liveNumberModeEl = $id('gnm-live-number-mode');
   const liveShortcutsBtn = $id<HTMLButtonElement>('gnm-live-shortcuts');
   const liveSelfViewBtn = $id<HTMLButtonElement>('gnm-live-selfview');
@@ -123,11 +125,14 @@ export function gnmMocapPanel(ctx: Ctx): void {
   let mirror = true;
   let followHead = true;
   let faceNames: string[] = [];
+  const startupHash = new URLSearchParams(location.hash.slice(1));
+  let autoLivePending = new URLSearchParams(location.search).get('autolive') !== '0'
+    && !['demo', 'export', 'download', 'face', 'skeleton', 'studioReturn'].some((key) => startupHash.has(key));
 
   const phi = new Float32Array(21);
   const smoothPhi = new Float32Array(21);
   const semantic = new Float32Array(12);
-  const browSmooth: Record<string, number> = Object.fromEntries(LIVE_BROW_SHAPES.map((name) => [name, 0]));
+  const directSmooth: Record<string, number> = Object.fromEntries(LIVE_DIRECT_SHAPES.map((name) => [name, 0]));
   let faceWeights: Float32Array = new Float32Array(0);
   let activeTargets = 0, activePhi = 0;
   let pose: HeadPose = { ...ZERO_POSE };
@@ -200,6 +205,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
   const liveCameraOptionByView = new Map<string, HTMLOptionElement>();
   const liveAnimationOptionByClip = new Map<string, HTMLOptionElement>();
   const liveSceneOptionByKey = new Map<string, HTMLOptionElement>();
+  const liveCharacterOptionByName = new Map<string, HTMLOptionElement>();
   for (const view of LIVE_CAMERA_VIEWS) {
     const option = new Option(view.label, view.key);
     liveCameraSelect.append(option); liveCameraOptionByView.set(view.key, option);
@@ -226,6 +232,13 @@ export function gnmMocapPanel(ctx: Ctx): void {
   }
   liveSceneSelect.title = 'Background scene — choose any Studio set, or press S, then its number shortcut';
   liveSceneSelect.addEventListener('change', () => setLiveScene(liveSceneSelect.value));
+  liveCharacterSelect.append(new Option('Custom / imported character', ''));
+  for (const name of LIVE_CHARACTER_NAMES) {
+    const option = new Option(name, name);
+    liveCharacterSelect.append(option); liveCharacterOptionByName.set(name, option);
+  }
+  liveCharacterSelect.title = 'Character — choose any of the 80 presets, or press C, then its number shortcut';
+  liveCharacterSelect.addEventListener('change', () => { if (liveCharacterSelect.value) setLiveCharacter(liveCharacterSelect.value); });
   onClipsChange(() => { fillLiveAnimationOptions(); rebuildAnimationShortcutSelects(); syncLiveShortcutBindings(); syncLiveSelectors(); });
   fillLiveAnimationOptions();
   addShortcutsDialog();
@@ -296,6 +309,11 @@ export function gnmMocapPanel(ctx: Ctx): void {
     }
     const offDigits = LIVE_SHORTCUT_KEYS.filter((_, i) => liveSceneShortcuts[i] === '');
     liveSceneSelect.options[0].textContent = offDigits.length ? `S→${offDigits.join('/')} · Green screen` : 'Green screen';
+    for (const name of LIVE_CHARACTER_NAMES) {
+      const digits = LIVE_SHORTCUT_KEYS.filter((_, i) => liveCharacterShortcuts[i] === name);
+      const option = liveCharacterOptionByName.get(name)!;
+      option.textContent = digits.length ? `C→${digits.join('/')} · ${name}` : name;
+    }
     updateLiveAnimationOptionLabels();
     syncLiveNumberButtons();
     syncShortcutDialogValues();
@@ -332,6 +350,8 @@ export function gnmMocapPanel(ctx: Ctx): void {
   function syncLiveSelectors() {
     if (liveCameraSelect.value !== liveView) liveCameraSelect.value = liveView;
     if (liveSceneSelect.value !== liveSceneKey) liveSceneSelect.value = liveSceneKey;
+    const wantedCharacter = !ctx.store.imported && Object.hasOwn(PRESETS, ctx.store.params.name) ? ctx.store.params.name : '';
+    if (liveCharacterSelect.value !== wantedCharacter) liveCharacterSelect.value = wantedCharacter;
     const wanted = currentLiveAnimation();
     if (liveAnimationSelect.value !== wanted && [...liveAnimationSelect.options].some((o) => o.value === wanted)) liveAnimationSelect.value = wanted;
     syncLiveNumberButtons();
@@ -551,6 +571,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
   }
   function setLiveCharacter(name: string) {
     if (!Object.hasOwn(PRESETS, name)) return;
+    if (liveCharacterSelect.value !== name) liveCharacterSelect.value = name;
     if (!ctx.store.imported && ctx.store.params.name === name && ctx.store.current?.params.name === name) return;
     clearScenePrefix();
     clearCharacterPrefix();
@@ -706,10 +727,13 @@ export function gnmMocapPanel(ctx: Ctx): void {
   refreshFaceNames();
   ctx.store.on('character', () => {
     refreshFaceNames();
+    syncLiveSelectors();
     if (characterLoading && ctx.store.current?.params.name === characterLoading) {
       characterLoading = null; syncLiveShortcutHint();
     }
+    startAutoLive();
   });
+  ctx.store.on('imported', () => syncLiveSelectors());
   ctx.store.on('clip', () => syncLiveSelectors());
 
   function ensureEngine(): Promise<GnmHeadTheatre> {
@@ -814,6 +838,14 @@ export function gnmMocapPanel(ctx: Ctx): void {
       panel.classList.remove('gnm-camera-on');
       setBase(''); say(e instanceof Error ? e.message : String(e), true, true);
     }
+  }
+  function startAutoLive(): void {
+    if (!autoLivePending) return;
+    autoLivePending = false;
+    if (presentation || tracker?.running || cameraBtn.disabled || !ctx.store.current) return;
+    setOpen(true);
+    goLiveBtn.disabled = true;
+    void startCamera().finally(() => { goLiveBtn.disabled = false; });
   }
   async function startDemo() {
     if (!await prepareEngine()) return;
@@ -988,17 +1020,17 @@ export function gnmMocapPanel(ctx: Ctx): void {
     const liveInput = source === 'camera' || source === 'manual';
     faceWeights = gnmFaceWeights(smoothPhi, faceNames, semantic, !liveInput);
     if (liveInput) {
-      // GNM's compact 21-D projection loses outer-brow and brow-down detail. Live input
-      // therefore writes the five MakeHuman brow targets from the raw tracker scores.
-      const browTargets = gnmLiveBrowWeights(bs, useMirror, gain);
-      const browAlpha = 1 - Math.exp(-dt * 16);
-      for (const name of LIVE_BROW_SHAPES) {
+      // GNM's compact 21-D projection loses outer-brow, brow-down and left/right eye/nose
+      // detail. Live input therefore writes those targets from the raw tracker scores.
+      const directTargets = { ...gnmLiveBrowWeights(bs, useMirror, gain), ...gnmLiveSideWeights(bs, useMirror, gain) };
+      const directAlpha = 1 - Math.exp(-dt * 16);
+      for (const name of LIVE_DIRECT_SHAPES) {
         const index = faceNames.indexOf(name); if (index < 0) continue;
-        browSmooth[name] += ((browTargets[name] ?? 0) - browSmooth[name]) * browAlpha;
-        faceWeights[index] = browSmooth[name];
+        directSmooth[name] += ((directTargets[name] ?? 0) - directSmooth[name]) * directAlpha;
+        faceWeights[index] = directSmooth[name];
       }
     } else {
-      for (const name of LIVE_BROW_SHAPES) browSmooth[name] = 0;
+      for (const name of LIVE_DIRECT_SHAPES) directSmooth[name] = 0;
     }
     activeTargets = 0; for (let i = 0; i < faceWeights.length; i++) if (faceWeights[i] > 0.008) activeTargets++;
     const hasHead = Math.abs(pose.pitch) + Math.abs(pose.yaw) + Math.abs(pose.roll) > 0.03;

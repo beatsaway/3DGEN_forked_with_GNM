@@ -42,6 +42,7 @@ const SIDE_SWAP: Record<string, string> = {
   eyeSquintLeft: 'eyeSquintRight', eyeSquintRight: 'eyeSquintLeft',
   mouthSmileLeft: 'mouthSmileRight', mouthSmileRight: 'mouthSmileLeft',
   mouthFrownLeft: 'mouthFrownRight', mouthFrownRight: 'mouthFrownLeft',
+  noseSneerLeft: 'noseSneerRight', noseSneerRight: 'noseSneerLeft',
   browDownLeft: 'browDownRight', browDownRight: 'browDownLeft',
   browOuterUpLeft: 'browOuterUpRight', browOuterUpRight: 'browOuterUpLeft',
 };
@@ -71,6 +72,25 @@ export function gnmLiveBrowWeights(bs: ShapeWeights, mirror = false, gain = 1): 
     browInnerUp: brow('browInnerUp', BROW_OVERDRIVE),
     browOuterUpLeft: brow('browOuterUpLeft', BROW_OVERDRIVE), browOuterUpRight: brow('browOuterUpRight', BROW_OVERDRIVE),
     browDownLeft: brow('browDownLeft', BROW_OVERDRIVE), browDownRight: brow('browDownRight', BROW_OVERDRIVE),
+  };
+}
+
+/** Paired eye-widen, eye-squint and nose-sneer shapes available for raw, independent live tracking. */
+export const LIVE_SIDE_SHAPES = ['eyeWideLeft', 'eyeWideRight', 'eyeSquintLeft', 'eyeSquintRight', 'noseSneerLeft', 'noseSneerRight'] as const;
+const SIDE_DEADZONE = 0.02;
+
+/**
+ * Direct left/right layer for eye wide, eye squint and nose sneer in live input.
+ * GNM's 21-D classes currently collapse these paired signals into one shared value.
+ * MediaPipe's raw scores are independent per side, so use them directly and keep
+ * the normal 0..1 range. The panel smooths these targets over time.
+ */
+export function gnmLiveSideWeights(bs: ShapeWeights, mirror = false, gain = 1): ShapeWeights {
+  const side = (name: string) => clamp((readShape(bs, name, mirror) - SIDE_DEADZONE) * gain, 0, 1);
+  return {
+    eyeWideLeft: side('eyeWideLeft'), eyeWideRight: side('eyeWideRight'),
+    eyeSquintLeft: side('eyeSquintLeft'), eyeSquintRight: side('eyeSquintRight'),
+    noseSneerLeft: side('noseSneerLeft'), noseSneerRight: side('noseSneerRight'),
   };
 }
 
