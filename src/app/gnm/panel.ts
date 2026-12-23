@@ -24,9 +24,10 @@ const $id = <T extends HTMLElement = HTMLElement>(id: string) => document.getEle
 const ZERO_POSE: HeadPose = { pitch: 0, yaw: 0, roll: 0 };
 const DEMO_SEQUENCE = [0, 1, 0, 2, 0, 3, 0, 6, 0, 7, 0, 8, 0, 5, 0, 4, 0];
 const LIVE_SHORTCUT_KEYS = [...'1234567890'];
+const DEFAULT_LIVE_CAMERA_SHORTCUTS = [...LIVE_SHORTCUT_KEYS];
 /** The ten Shift+number defaults; the full 261-clip list is in the Animation dropdown. */
-const LIVE_ANIMATION_SHORTCUTS = ['idle', 'talk', 'talk_gestures', 'wave', 'cheer', 'laugh', 'clap', 'dance_groove', 'dance_bounce', 'model_walk'] as const;
-const LIVE_ANIMATION_SHORTCUT_BY_ID = new Map<string, string>(LIVE_ANIMATION_SHORTCUTS.map((id, i) => [id, LIVE_SHORTCUT_KEYS[i]]));
+const DEFAULT_LIVE_ANIMATION_SHORTCUTS = ['idle', 'talk', 'talk_gestures', 'wave', 'cheer', 'laugh', 'clap', 'dance_groove', 'dance_bounce', 'model_walk'] as const;
+const LIVE_SHORTCUTS_KEY = '3dgen.goLiveShortcuts.v1';
 
 function liveShortcutDigit(e: KeyboardEvent): string | null {
   const byCode = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
@@ -62,6 +63,13 @@ export function gnmMocapPanel(ctx: Ctx): void {
   const liveViewsEl = $id('gnm-live-views');
   const liveCameraSelect = $id<HTMLSelectElement>('gnm-live-camera-select');
   const liveAnimationSelect = $id<HTMLSelectElement>('gnm-live-animation-select');
+  const liveShortcutsBtn = $id<HTMLButtonElement>('gnm-live-shortcuts');
+  const liveSelfViewBtn = $id<HTMLButtonElement>('gnm-live-selfview');
+  const liveSelfView = $id<HTMLVideoElement>('gnm-live-selfview-video');
+  const shortcutsDialog = $id<HTMLDialogElement>('gnm-live-shortcuts-dialog');
+  const shortcutCameraRows = $id('gnm-live-camera-shortcuts');
+  const shortcutAnimationRows = $id('gnm-live-animation-shortcuts');
+  const shortcutDefaultsBtn = $id<HTMLButtonElement>('gnm-live-shortcuts-defaults');
   const liveCollapseBtn = $id<HTMLButtonElement>('gnm-live-collapse');
   const liveCollapseLabel = liveCollapseBtn.querySelector<HTMLElement>('.gnm-live-collapse-label');
   const liveExitBtn = $id<HTMLButtonElement>('gnm-live-exit');
@@ -76,6 +84,9 @@ export function gnmMocapPanel(ctx: Ctx): void {
   let presentation = false;
   let liveBarCollapsed = false;
   let liveView = DEFAULT_LIVE_VIEW;
+  let liveCameraShortcuts: string[] = [...DEFAULT_LIVE_CAMERA_SHORTCUTS];
+  let liveAnimationShortcuts: string[] = [...DEFAULT_LIVE_ANIMATION_SHORTCUTS];
+  let liveSelfViewVisible = false;
   let source: Source = 'idle';
   let presetWeights: ShapeWeights = {};
   let manualWeights: ShapeWeights = {};
@@ -102,6 +113,31 @@ export function gnmMocapPanel(ctx: Ctx): void {
   let lastTime = performance.now();
   let statusSerial = 0;
 
+  const shortcutCameraSelects: HTMLSelectElement[] = [];
+  const shortcutAnimationSelects: HTMLSelectElement[] = [];
+  loadLiveShortcuts();
+  function loadLiveShortcuts() {
+    const camera = [...DEFAULT_LIVE_CAMERA_SHORTCUTS];
+    const animation: string[] = [...DEFAULT_LIVE_ANIMATION_SHORTCUTS];
+    try {
+      const saved = JSON.parse(localStorage.getItem(LIVE_SHORTCUTS_KEY) ?? 'null') as { camera?: unknown; animation?: unknown } | null;
+      if (saved && typeof saved === 'object') {
+        if (Array.isArray(saved.camera)) for (let i = 0; i < LIVE_SHORTCUT_KEYS.length; i++) {
+          const key = saved.camera[i];
+          if (typeof key === 'string' && LIVE_CAMERA_VIEWS.some((view) => view.key === key)) camera[i] = key;
+        }
+        if (Array.isArray(saved.animation)) for (let i = 0; i < LIVE_SHORTCUT_KEYS.length; i++) {
+          const id = saved.animation[i];
+          if (typeof id === 'string' && (id === 'bind' || clipById.has(id))) animation[i] = id;
+        }
+      }
+    } catch { /* optional local preference */ }
+    liveCameraShortcuts = camera; liveAnimationShortcuts = animation;
+  }
+  function saveLiveShortcuts() {
+    try { localStorage.setItem(LIVE_SHORTCUTS_KEY, JSON.stringify({ camera: liveCameraShortcuts, animation: liveAnimationShortcuts })); } catch { /* optional local preference */ }
+  }
+
   const semBars: HTMLElement[] = [];
   for (let i = 0; i < SEMANTIC.length; i++) {
     const d = document.createElement('div'); d.className = 'gnm-sem'; d.title = SEMANTIC[i].cls;
@@ -115,19 +151,21 @@ export function gnmMocapPanel(ctx: Ctx): void {
     b.addEventListener('click', () => { void startPreset(demo.id); });
     presetEl.append(b); presetButtons.push(b);
   }
-  const liveButtons = new Map<string, HTMLButtonElement>();
-  for (const view of LIVE_CAMERA_VIEWS) {
+  const liveButtons: HTMLButtonElement[] = [];
+  for (let i = 0; i < LIVE_SHORTCUT_KEYS.length; i++) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'gnm-live-view';
-    b.dataset.view = view.key; b.title = `${view.key} · ${view.title} (press ${view.key})`;
-    b.setAttribute('aria-label', `${view.key}: ${view.title}`); b.setAttribute('aria-pressed', 'false');
-    const num = document.createElement('b'); num.textContent = view.key;
-    const label = document.createElement('span'); label.textContent = view.label;
-    b.append(num, label); b.addEventListener('click', () => setLiveView(view.key));
-    liveViewsEl.append(b); liveButtons.set(view.key, b);
+    const num = document.createElement('b'); num.textContent = LIVE_SHORTCUT_KEYS[i];
+    const label = document.createElement('span');
+    b.append(num, label); b.addEventListener('click', () => setLiveView(liveCameraShortcuts[i]));
+    liveViewsEl.append(b); liveButtons.push(b);
   }
-  for (const view of LIVE_CAMERA_VIEWS) liveCameraSelect.append(new Option(`${view.key} · ${view.label}`, view.key));
+  const liveCameraOptionByView = new Map<string, HTMLOptionElement>();
+  for (const view of LIVE_CAMERA_VIEWS) {
+    const option = new Option(view.label, view.key);
+    liveCameraSelect.append(option); liveCameraOptionByView.set(view.key, option);
+  }
   liveCameraSelect.addEventListener('change', () => setLiveView(liveCameraSelect.value));
-  liveCameraSelect.title = 'Camera view — press 1…0 or choose here';
+  liveCameraSelect.title = 'Camera view — choose any view, or press its number shortcut';
   liveAnimationSelect.addEventListener('change', () => {
     const id = liveAnimationSelect.value;
     if (id === 'bind' || clipById.has(id)) {
@@ -135,13 +173,41 @@ export function gnmMocapPanel(ctx: Ctx): void {
       syncLiveSelectors();
     }
   });
-  onClipsChange(() => { fillLiveAnimationOptions(); syncLiveSelectors(); });
-  fillLiveAnimationOptions();
+  onClipsChange(() => { rebuildAnimationShortcutSelects(); syncLiveShortcutBindings(); syncLiveSelectors(); });
+  addShortcutsDialog();
 
   function currentLiveAnimation(): string {
     return ctx.viewer.playing?.id ?? 'bind';
   }
+  function syncLiveViewButtonStates() {
+    for (let i = 0; i < liveButtons.length; i++) {
+      const on = liveCameraShortcuts[i] === liveView, b = liveButtons[i];
+      b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on));
+    }
+  }
+  function syncLiveShortcutBindings() {
+    for (let i = 0; i < liveButtons.length; i++) {
+      const digit = LIVE_SHORTCUT_KEYS[i], b = liveButtons[i];
+      const view = LIVE_CAMERA_VIEWS.find((v) => v.key === liveCameraShortcuts[i]) ?? LIVE_CAMERA_VIEWS[0];
+      const label = b.querySelector('span')!;
+      label.textContent = view.label; b.dataset.view = view.key;
+      b.title = `${digit} · ${view.title} (press ${digit})`;
+      b.setAttribute('aria-label', `${digit}: ${view.title}`);
+    }
+    syncLiveViewButtonStates();
+    for (const view of LIVE_CAMERA_VIEWS) {
+      const digits = LIVE_SHORTCUT_KEYS.filter((_, i) => liveCameraShortcuts[i] === view.key);
+      const option = liveCameraOptionByView.get(view.key)!;
+      option.textContent = digits.length ? `${digits.join('/')} · ${view.label}` : view.label;
+    }
+    fillLiveAnimationOptions();
+    syncShortcutDialogValues();
+  }
   function fillLiveAnimationOptions() {
+    const pins = new Map<string, string[]>();
+    for (let i = 0; i < LIVE_SHORTCUT_KEYS.length; i++) {
+      const list = pins.get(liveAnimationShortcuts[i]) ?? []; list.push(LIVE_SHORTCUT_KEYS[i]); pins.set(liveAnimationShortcuts[i], list);
+    }
     liveAnimationSelect.replaceChildren(new Option('Bind pose (no animation)', 'bind'));
     const groups = new Map<string, HTMLOptGroupElement>();
     for (const c of CLIPS) {
@@ -150,8 +216,8 @@ export function gnmMocapPanel(ctx: Ctx): void {
         group = document.createElement('optgroup'); group.label = c.category;
         groups.set(c.category, group); liveAnimationSelect.append(group);
       }
-      const shortcut = LIVE_ANIMATION_SHORTCUT_BY_ID.get(c.id);
-      group.append(new Option(shortcut ? `Shift+${shortcut} · ${c.name}` : c.name, c.id));
+      const shortcuts = pins.get(c.id);
+      group.append(new Option(shortcuts?.length ? `Shift+${shortcuts.join('/Shift+')} · ${c.name}` : c.name, c.id));
     }
     liveAnimationSelect.title = `All ${CLIPS.length} animations — press Shift+1…0 for the ten pinned shortcuts`;
     const wanted = currentLiveAnimation();
@@ -164,10 +230,73 @@ export function gnmMocapPanel(ctx: Ctx): void {
   }
   function playLiveShortcut(key: string) {
     const index = key === '0' ? 9 : Number(key) - 1;
-    const id = LIVE_ANIMATION_SHORTCUTS[index];
-    if (!id || !clipById.has(id)) return;
+    const id = liveAnimationShortcuts[index];
+    if (!id || !(id === 'bind' || clipById.has(id))) return;
     ctx.playClip(id);
     syncLiveSelectors();
+  }
+  function fillShortcutClipSelect(select: HTMLSelectElement, selected: string) {
+    select.replaceChildren(new Option('Bind pose (no animation)', 'bind'));
+    const groups = new Map<string, HTMLOptGroupElement>();
+    for (const c of CLIPS) {
+      let group = groups.get(c.category);
+      if (!group) {
+        group = document.createElement('optgroup'); group.label = c.category;
+        groups.set(c.category, group); select.append(group);
+      }
+      group.append(new Option(c.name, c.id));
+    }
+    select.value = [...select.options].some((o) => o.value === selected) ? selected : 'bind';
+  }
+  function syncShortcutDialogValues() {
+    for (let i = 0; i < shortcutCameraSelects.length; i++) shortcutCameraSelects[i].value = liveCameraShortcuts[i];
+    for (let i = 0; i < shortcutAnimationSelects.length; i++) shortcutAnimationSelects[i].value = liveAnimationShortcuts[i];
+  }
+  function rebuildAnimationShortcutSelects() {
+    let changed = false;
+    for (let i = 0; i < shortcutAnimationSelects.length; i++) {
+      const select = shortcutAnimationSelects[i], old = liveAnimationShortcuts[i];
+      fillShortcutClipSelect(select, old);
+      if (select.value !== old) { liveAnimationShortcuts[i] = select.value; changed = true; }
+    }
+    if (changed) saveLiveShortcuts();
+  }
+  function addShortcutsDialog() {
+    const addRow = (keyLabel: string, select: HTMLSelectElement, host: HTMLElement) => {
+      const row = document.createElement('label'); row.className = 'gnm-live-shortcut-row';
+      const kbd = document.createElement('kbd'); kbd.textContent = keyLabel;
+      row.append(kbd, select); host.append(row);
+    };
+    for (let i = 0; i < LIVE_SHORTCUT_KEYS.length; i++) {
+      const digit = LIVE_SHORTCUT_KEYS[i];
+      const cameraSelect = document.createElement('select'); cameraSelect.className = 'gnm-live-shortcut-select';
+      cameraSelect.setAttribute('aria-label', `Camera shortcut ${digit}`);
+      for (const view of LIVE_CAMERA_VIEWS) cameraSelect.append(new Option(view.label, view.key));
+      cameraSelect.value = liveCameraShortcuts[i];
+      cameraSelect.addEventListener('change', () => {
+        liveCameraShortcuts[i] = cameraSelect.value; saveLiveShortcuts(); syncLiveShortcutBindings();
+      });
+      addRow(digit, cameraSelect, shortcutCameraRows); shortcutCameraSelects.push(cameraSelect);
+
+      const animationSelect = document.createElement('select'); animationSelect.className = 'gnm-live-shortcut-select';
+      animationSelect.setAttribute('aria-label', `Animation shortcut Shift+${digit}`);
+      fillShortcutClipSelect(animationSelect, liveAnimationShortcuts[i]);
+      animationSelect.addEventListener('change', () => {
+        liveAnimationShortcuts[i] = animationSelect.value; saveLiveShortcuts(); syncLiveShortcutBindings();
+      });
+      addRow(`Shift+${digit}`, animationSelect, shortcutAnimationRows); shortcutAnimationSelects.push(animationSelect);
+    }
+    shortcutDefaultsBtn.addEventListener('click', () => {
+      liveCameraShortcuts = [...DEFAULT_LIVE_CAMERA_SHORTCUTS];
+      liveAnimationShortcuts = [...DEFAULT_LIVE_ANIMATION_SHORTCUTS];
+      saveLiveShortcuts(); syncLiveShortcutBindings();
+    });
+    liveShortcutsBtn.addEventListener('click', () => {
+      syncShortcutDialogValues();
+      if (!shortcutsDialog.open) shortcutsDialog.showModal();
+    });
+    shortcutsDialog.addEventListener('close', () => liveShortcutsBtn.focus());
+    syncLiveShortcutBindings();
   }
   function markPreset(id: string) {
     for (const b of presetButtons) b.setAttribute('aria-pressed', b.dataset.preset === id ? 'true' : 'false');
@@ -189,9 +318,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
   function setLiveView(key: string) {
     if (!LIVE_CAMERA_VIEWS.some((view) => view.key === key)) return;
     liveView = key;
-    for (const [k, b] of liveButtons) {
-      const on = k === key; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on));
-    }
+    syncLiveViewButtonStates();
     if (liveCameraSelect.value !== key) liveCameraSelect.value = key;
     if (presentation) ctx.viewer.setLiveCamera(key);
   }
@@ -203,6 +330,19 @@ export function gnmMocapPanel(ctx: Ctx): void {
     liveCollapseBtn.title = collapsed ? 'Expand the Go Live bar' : 'Collapse the Go Live bar';
     if (liveCollapseLabel) liveCollapseLabel.textContent = collapsed ? 'Show bar' : 'Hide bar';
   }
+  function setLiveSelfView(show: boolean) {
+    liveSelfViewVisible = show;
+    liveSelfViewBtn.classList.toggle('is-active', show);
+    liveSelfViewBtn.setAttribute('aria-pressed', String(show));
+    if (!show) {
+      liveSelfView.hidden = true; liveSelfView.pause();
+      return;
+    }
+    if (liveSelfView.srcObject !== video.srcObject) liveSelfView.srcObject = video.srcObject;
+    liveSelfView.style.transform = mirror ? 'scaleX(-1)' : 'none';
+    liveSelfView.hidden = false;
+    void liveSelfView.play().catch(() => { /* the shared stream starts with the main preview */ });
+  }
   function enterPresentation() {
     if (presentation) return;
     presentation = true;
@@ -210,6 +350,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
     liveUi.hidden = false;
     liveStateEl.textContent = 'CAMERA LIVE';
     setLiveBarCollapsed(false);
+    setLiveSelfView(false);
     setLiveView(liveView);
     fillLiveAnimationOptions();
     syncLiveSelectors();
@@ -220,6 +361,9 @@ export function gnmMocapPanel(ctx: Ctx): void {
     document.body.classList.remove('gnm-live-mode');
     liveUi.hidden = true;
     setLiveBarCollapsed(false);
+    if (shortcutsDialog.open) shortcutsDialog.close();
+    setLiveSelfView(false);
+    liveSelfView.srcObject = null;
     ctx.viewer.setLiveCamera(null);
   }
   function getFaceNames(): string[] {
@@ -389,6 +533,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
     void startCamera().finally(() => { goLiveBtn.disabled = false; });
   });
   liveExitBtn.addEventListener('click', () => setOpen(false));
+  liveSelfViewBtn.addEventListener('click', () => setLiveSelfView(!liveSelfViewVisible));
   liveCollapseBtn.addEventListener('click', () => setLiveBarCollapsed(!liveBarCollapsed));
   liveHeader.addEventListener('click', (e) => {
     // When the bar is collapsed, its remaining pill is one big expand target.
@@ -396,7 +541,10 @@ export function gnmMocapPanel(ctx: Ctx): void {
   });
   $id('gnm-demo').addEventListener('click', () => void startDemo());
   $id('gnm-stop').addEventListener('click', () => { stopAll(); setBase('Ready. Press Go Live for webcam mocap, or try a performance below.'); });
-  mirrorInput.addEventListener('change', () => { mirror = mirrorInput.checked; panel.classList.toggle('gnm-mirror', mirror); });
+  mirrorInput.addEventListener('change', () => {
+    mirror = mirrorInput.checked; panel.classList.toggle('gnm-mirror', mirror);
+    if (liveSelfViewVisible) liveSelfView.style.transform = mirror ? 'scaleX(-1)' : 'none';
+  });
   headInput.addEventListener('change', () => { followHead = headInput.checked; if (!followHead) targetPose = { ...ZERO_POSE }; });
   gainInput.addEventListener('input', () => { gain = Number(gainInput.value); $id('gnm-gain-out').textContent = `${gain.toFixed(2)}×`; });
   $id('gnm-faceview').addEventListener('click', () => {
@@ -410,6 +558,13 @@ export function gnmMocapPanel(ctx: Ctx): void {
   // Clean Go Live mode owns digits and Escape while it is on screen.
   window.addEventListener('keydown', (e) => {
     if (!presentation || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (shortcutsDialog.open) {
+      if (e.key === 'Escape') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        shortcutsDialog.close();
+      }
+      return;
+    }
     if (e.key === 'Escape') {
       e.preventDefault(); e.stopImmediatePropagation();
       if (isOpen) setOpen(false); else stopAll();
@@ -418,7 +573,13 @@ export function gnmMocapPanel(ctx: Ctx): void {
     const digit = liveShortcutDigit(e);
     if (digit) {
       e.preventDefault(); e.stopPropagation();
-      if (e.shiftKey) playLiveShortcut(digit); else setLiveView(digit);
+      if (e.shiftKey) playLiveShortcut(digit);
+      else setLiveView(liveCameraShortcuts[digit === '0' ? 9 : Number(digit) - 1]);
+      return;
+    }
+    if (e.code === 'KeyC' || e.key.toLowerCase() === 'c') {
+      e.preventDefault(); e.stopPropagation();
+      setLiveSelfView(!liveSelfViewVisible);
     }
   }, true);
   document.addEventListener('visibilitychange', () => {
@@ -504,7 +665,8 @@ export function gnmMocapPanel(ctx: Ctx): void {
     get phi() { return Array.from(smoothPhi); }, get weights() { return Array.from(faceWeights); }, get activeTargets() { return activeTargets; },
     get pose() { return { ...pose }; }, get engine() { return engine; }, get tracker() { return tracker; },
     get presentation() { return presentation; }, get liveView() { return liveView; },
-    get liveAnimation() { return currentLiveAnimation(); }, get liveAnimationShortcuts() { return [...LIVE_ANIMATION_SHORTCUTS]; },
+    get liveAnimation() { return currentLiveAnimation(); }, get liveAnimationShortcuts() { return [...liveAnimationShortcuts]; },
+    get liveCameraShortcuts() { return [...liveCameraShortcuts]; },
     setOpen, startDemo: () => void startDemo(), startPreset: (id: string) => void startPreset(id), stop: () => stopAll(),
     setLiveView,
     inject(weights: ShapeWeights, matrix: number[] | null = null, hasFace = true) {

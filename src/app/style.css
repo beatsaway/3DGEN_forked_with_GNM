@@ -660,6 +660,17 @@ main.dropping::after { content: 'Drop a character model (GLB, glTF, VRM or FBX),
 .gnm-live-view:hover { color: #fff; background: rgba(255, 255, 255, .065); }
 .gnm-live-view.is-active { color: #fff; border-color: rgba(255, 190, 125, .5); background: rgba(255, 170, 88, .14); }
 .gnm-live-view.is-active b { background: #ffb56f; color: #24140e; }
+.gnm-live-shortcuts, .gnm-live-selfview {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, .15); background: rgba(255, 255, 255, .055); color: #dfe4e6; font-size: 10.5px; white-space: nowrap; cursor: pointer;
+}
+.gnm-live-shortcuts { border-color: transparent; background: transparent; color: #aeb7ba; }
+.gnm-live-shortcuts:hover, .gnm-live-selfview:hover { color: #fff; border-color: rgba(255, 255, 255, .24); background: rgba(255, 255, 255, .08); }
+.gnm-live-selfview.is-active { color: #fff; border-color: rgba(255, 190, 125, .5); background: rgba(255, 170, 88, .14); }
+.gnm-live-selfview kbd, .gnm-live-shortcut-row kbd, .gnm-live-shortcuts-foot kbd {
+  padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, .17); background: rgba(255, 255, 255, .1);
+  font: 600 10px ui-monospace, SFMono-Regular, Consolas, monospace;
+}
 .gnm-live-collapse {
   flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 7px;
   border: 1px solid transparent; background: transparent; color: #aeb7ba; font-size: 10.5px; white-space: nowrap; cursor: pointer;
@@ -669,6 +680,8 @@ main.dropping::after { content: 'Drop a character model (GLB, glTF, VRM or FBX),
 .gnm-live-header.is-collapsed { width: auto; gap: 7px; padding: 5px 8px 5px 11px; border-radius: 999px; }
 .gnm-live-header.is-collapsed .gnm-live-views,
 .gnm-live-header.is-collapsed .gnm-live-pickers,
+.gnm-live-header.is-collapsed .gnm-live-shortcuts,
+.gnm-live-header.is-collapsed .gnm-live-selfview,
 .gnm-live-header.is-collapsed .gnm-live-state,
 .gnm-live-header.is-collapsed .gnm-live-exit { display: none; }
 .gnm-live-header.is-collapsed .gnm-live-chevron { margin: 2px 2px 0; transform: rotate(225deg); }
@@ -679,6 +692,35 @@ main.dropping::after { content: 'Drop a character model (GLB, glTF, VRM or FBX),
 }
 .gnm-live-exit kbd { padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, .17); background: rgba(255, 255, 255, .1); font: 600 10px ui-monospace, SFMono-Regular, Consolas, monospace; }
 .gnm-live-exit:hover { color: #fff; border-color: rgba(255, 140, 120, .6); background: rgba(255, 111, 97, .14); }
+.gnm-live-selfview-video {
+  position: fixed; right: 18px; bottom: 18px; z-index: 110; width: clamp(150px, 17vw, 250px); aspect-ratio: 16 / 9;
+  object-fit: cover; border: 0; border-radius: 8px; background: #000; pointer-events: none;
+}
+.gnm-live-selfview-video[hidden] { display: none; }
+.gnm-live-shortcuts-dialog {
+  width: min(920px, calc(100vw - 32px)); max-height: min(86vh, 760px); padding: 0; border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 16px; background: #111319; color: #f2f4f5; box-shadow: 0 24px 70px rgba(0, 0, 0, .6);
+}
+.gnm-live-shortcuts-dialog::backdrop { background: rgba(0, 0, 0, .58); backdrop-filter: blur(4px); }
+.gnm-live-shortcuts-form { display: flex; flex-direction: column; max-height: inherit; }
+.gnm-live-shortcuts-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 18px 20px 12px; }
+.gnm-live-shortcuts-head h2 { margin: 0 0 5px; font-size: 18px; color: #fff; }
+.gnm-live-shortcuts-head p { margin: 0; max-width: 680px; color: #aeb7ba; font-size: 12px; line-height: 1.45; }
+.gnm-live-shortcuts-done { flex: 0 0 auto; padding: 6px 12px; border: 1px solid #ffb56f; border-radius: 6px; background: #ffb56f; color: #24140e; font-size: 12px; font-weight: 650; cursor: pointer; }
+.gnm-live-shortcuts-done:hover { background: #ffc487; }
+.gnm-live-shortcuts-columns { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 4px 20px 16px; }
+.gnm-live-shortcuts-columns h3 { margin: 0 0 8px; color: #aeb7ba; font-size: 10px; font-weight: 650; letter-spacing: .09em; text-transform: uppercase; }
+.gnm-live-shortcut-rows { display: grid; gap: 5px; }
+.gnm-live-shortcut-row { display: grid; grid-template-columns: 54px minmax(0, 1fr); align-items: center; gap: 8px; }
+.gnm-live-shortcut-row kbd { text-align: center; color: #ffd8a8; background: rgba(255, 180, 110, .1); border-color: rgba(255, 190, 125, .25); white-space: nowrap; }
+.gnm-live-shortcut-select {
+  width: 100%; min-width: 0; height: 29px; padding: 2px 22px 2px 7px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 6px;
+  background: rgba(255, 255, 255, .055); color: #edf1f2; font-family: inherit; font-size: 11.5px; color-scheme: dark; text-overflow: ellipsis;
+}
+.gnm-live-shortcut-select:focus-visible { outline: 2px solid #ffb56f; outline-offset: 1px; }
+.gnm-live-shortcuts-foot { display: flex; align-items: center; gap: 12px; padding: 12px 20px 18px; border-top: 1px solid rgba(255, 255, 255, .09); color: #aeb7ba; font-size: 11px; }
+.gnm-live-shortcuts-foot button { padding: 5px 9px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 6px; background: rgba(255, 255, 255, .055); color: #e8edef; font-size: 11px; cursor: pointer; }
+.gnm-live-shortcuts-foot button:hover { background: rgba(255, 255, 255, .1); }
 body.gnm-live-mode { background: #000; }
 body.gnm-live-mode > :not(main):not(#gnm-live-ui):not(script) { display: none !important; }
 body.gnm-live-mode > main { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; }
@@ -696,6 +738,8 @@ body.gnm-live-mode > main > #viewport { width: 100%; height: 100%; cursor: defau
   .gnm-live-picker > span { display: none; }
   .gnm-live-picker select { max-width: 134px; }
   .gnm-live-pickers { gap: 4px; }
+  .gnm-live-selfview span { display: none; }
+  .gnm-live-shortcuts-columns { grid-template-columns: 1fr; }
 }
 @media (max-width: 520px) {
   #gnm-live-ui { padding: 8px 8px 0; }
@@ -707,4 +751,6 @@ body.gnm-live-mode > main > #viewport { width: 100%; height: 100%; cursor: defau
   .gnm-live-picker select { max-width: 112px; height: 24px; font-size: 10px; }
   .gnm-live-collapse { padding: 4px 6px; }
   .gnm-live-exit { padding: 4px 6px; }
+  .gnm-live-shortcuts, .gnm-live-selfview { padding: 4px 5px; font-size: 9px; }
+  .gnm-live-selfview-video { right: 10px; bottom: 10px; width: clamp(130px, 40vw, 190px); }
 }

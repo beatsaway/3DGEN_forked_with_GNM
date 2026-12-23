@@ -115,10 +115,38 @@
           <label class="gnm-live-picker"><span>Camera</span><select id="gnm-live-camera-select" aria-label="Camera view"></select></label>
           <label class="gnm-live-picker"><span>Animation</span><select id="gnm-live-animation-select" aria-label="Animation"></select></label>
         </div>
+        <button id="gnm-live-shortcuts" class="gnm-live-shortcuts" type="button" title="Customise which camera view and animation each key selects">Shortcuts</button>
+        <button id="gnm-live-selfview" class="gnm-live-selfview" type="button" aria-pressed="false" title="Show or hide your camera feed (C)"><kbd>C</kbd><span>Self view</span></button>
         <button id="gnm-live-collapse" class="gnm-live-collapse" type="button" aria-expanded="true" aria-label="Collapse Go Live controls" title="Collapse the Go Live bar"><span class="gnm-live-collapse-label">Hide bar</span><span class="gnm-live-chevron" aria-hidden="true"></span></button>
         <button id="gnm-live-exit" class="gnm-live-exit" type="button" aria-label="Exit Go Live (Escape)" title="Leave Go Live mode (Esc)"><kbd>Esc</kbd><span>Exit live</span></button>
         <nav class="gnm-live-views" id="gnm-live-views" aria-label="Camera views — press a number key"></nav>
       </header>
+      <video id="gnm-live-selfview-video" class="gnm-live-selfview-video" muted playsinline autoplay hidden aria-label="Your webcam feed"></video>
+      <dialog id="gnm-live-shortcuts-dialog" class="gnm-live-shortcuts-dialog" aria-labelledby="gnm-live-shortcuts-title">
+        <form method="dialog" class="gnm-live-shortcuts-form">
+          <header class="gnm-live-shortcuts-head">
+            <div>
+              <h2 id="gnm-live-shortcuts-title">Go Live shortcuts</h2>
+              <p>Pick what each number and Shift+number does. Changes apply immediately and are saved in this browser.</p>
+            </div>
+            <button type="submit" class="gnm-live-shortcuts-done">Done</button>
+          </header>
+          <div class="gnm-live-shortcuts-columns">
+            <section aria-labelledby="gnm-live-shortcuts-camera-title">
+              <h3 id="gnm-live-shortcuts-camera-title">Camera · 1–0</h3>
+              <div id="gnm-live-camera-shortcuts" class="gnm-live-shortcut-rows"></div>
+            </section>
+            <section aria-labelledby="gnm-live-shortcuts-animation-title">
+              <h3 id="gnm-live-shortcuts-animation-title">Animation · Shift+1–0</h3>
+              <div id="gnm-live-animation-shortcuts" class="gnm-live-shortcut-rows"></div>
+            </section>
+          </div>
+          <footer class="gnm-live-shortcuts-foot">
+            <button id="gnm-live-shortcuts-defaults" type="button">Reset to defaults</button>
+            <span>Press <kbd>C</kbd> to show or hide your camera box.</span>
+          </footer>
+        </form>
+      </dialog>
     </div>
     <script type="module" src="/src/app/main.ts"></script>
   </body>

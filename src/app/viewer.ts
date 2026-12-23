@@ -42,8 +42,18 @@ export const LIVE_CAMERA_VIEWS: readonly LiveCameraView[] = [
   { key: '8', label: 'Side cam', title: 'Second side cam — steep three-quarter close-up', fov: 28, target: [0, -0.04, 0], offset: [0.76, 0.03, 0.35], minWidth: 0.32 },
   { key: '9', label: 'IRL', title: 'IRL stream — full-body standing shot', fov: 30, target: [0, -0.76, 0], offset: [0.85, 0.55, 4.65], minWidth: 0.82 },
   { key: '0', label: 'Room', title: 'Room wide — full scene with space for overlays', fov: 30, target: [0, -0.75, 0], offset: [2.35, 0.8, 5.9], minWidth: 0.82 },
+  { key: 'desk', label: 'Desk cam', title: 'Desk cam — high-angle monitor-top view looking down', fov: 30, target: [0, -0.075, 0], offset: [0.14, 0.52, 0.96], minWidth: 0.44 },
+  { key: 'selfie', label: 'Selfie', title: 'Selfie cam — wide-angle arm’s-length vlog view', fov: 42, target: [0, -0.04, 0], offset: [0.26, 0.06, 0.62], minWidth: 0.36 },
+  { key: 'hero', label: 'Hero', title: 'Hero shot — low-angle dramatic bust', fov: 30, target: [0, -0.10, 0], offset: [0.30, -0.18, 1.12], minWidth: 0.46 },
+  { key: 'guest', label: 'Guest cam', title: 'Guest cam — off-centre medium shot with room for a second stream', fov: 30, target: [0.17, -0.06, 0], offset: [0.16, 0.02, 1.08], minWidth: 0.50 },
+  { key: 'profile', label: 'Profile', title: 'True profile close-up', fov: 28, target: [0, -0.035, 0], offset: [0.72, 0.025, 0.08], minWidth: 0.32 },
+  { key: 'runway', label: 'Runway', title: 'Runway — straight-on full-body outfit showcase', fov: 30, target: [0, -0.79, 0], offset: [0.20, 0.16, 4.70], minWidth: 0.82 },
 ];
 export const DEFAULT_LIVE_VIEW = '1';
+/** Operator-style follow: head position is smoothed, and only part of head yaw turns the camera. */
+const LIVE_ANCHOR_FOLLOW = 4.2;
+const LIVE_YAW_FOLLOW = 0.35;
+const LIVE_YAW_RATE = 3.0;
 
 /** three.js viewport that displays a generated Character. */
 export class Viewer {
@@ -104,7 +114,6 @@ export class Viewer {
   } | null = null;
   private liveTarget = new THREE.Vector3();
   private liveVecA = new THREE.Vector3();
-  private liveVecB = new THREE.Vector3();
   private liveVecC = new THREE.Vector3();
   private liveEyeL = new THREE.Vector3();
   private liveEyeR = new THREE.Vector3();
@@ -113,6 +122,11 @@ export class Viewer {
   private liveRightAxis = new THREE.Vector3();
   private liveUpAxis = new THREE.Vector3();
   private liveForwardAxis = new THREE.Vector3();
+  private liveAnchor = new THREE.Vector3();
+  private liveEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+  private liveYaw = 0;
+  private liveFilterReady = false;
+  private liveLastTime = 0;
 
   constructor(private canvas: HTMLCanvasElement, private textureUrl: (file: string) => string) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -288,6 +302,7 @@ export class Viewer {
       this.bones[this.headBoneIndex].getWorldQuaternion(this.headRestInv).invert();
       this.headRestValid = true;
     }
+    this.liveFilterReady = false;
     this.dropVehicle();
     this.vehicle = ch.params.vehicle ?? 'none';this.vehicleStyle=ch.params.vehicleStyle??DEFAULT_VEHICLE_STYLE;this.riderScale=ch.rig?Math.max(...ch.rig.bones.flatMap(b=>[b.head[1],b.tail[1]]))/1.8:ch.height/1.8;
 
@@ -493,6 +508,7 @@ export class Viewer {
   setLiveCamera(key: string | null): void {
     if (!key) {
       this.liveCameraKey = null;
+      this.liveFilterReady = false;
       const saved = this.liveSaved;
       if (saved) {
         this.camera.position.copy(saved.position);
@@ -516,7 +532,9 @@ export class Viewer {
         enabled: this.controls.enabled, autoRotate: this.controls.autoRotate,
       };
     }
+    const changed = this.liveCameraKey !== key;
     this.liveCameraKey = key;
+    if (changed) this.liveFilterReady = false;
     this.controls.enabled = false;
     this.controls.autoRotate = false;
     this.applyLiveCamera();
@@ -533,19 +551,6 @@ export class Viewer {
     this.mesh?.updateMatrixWorld(true);
     const k = (this.height || 1.75) / 1.75;
     const head = this.headBoneIndex >= 0 ? this.bones[this.headBoneIndex] : undefined;
-    if (head && this.headRestValid) {
-      // Follow the Head bone's rotation relative to the character's rest pose.
-      // World axes at rest stay unchanged, so shots look the same in Idle;
-      // when a clip turns, bows or lies the head down, the camera rig carries
-      // around with it instead of leaving the face at an oblique angle.
-      head.getWorldQuaternion(this.liveHeadQuat);
-      this.liveHeadDelta.copy(this.liveHeadQuat).multiply(this.headRestInv);
-      this.liveRightAxis.set(1, 0, 0).applyQuaternion(this.liveHeadDelta);
-      this.liveUpAxis.set(0, 1, 0).applyQuaternion(this.liveHeadDelta);
-      this.liveForwardAxis.set(0, 0, 1).applyQuaternion(this.liveHeadDelta);
-    } else {
-      this.liveRightAxis.set(1, 0, 0); this.liveUpAxis.set(0, 1, 0); this.liveForwardAxis.set(0, 0, 1);
-    }
     const left = this.bones.find((bone) => bone.name === 'LeftEye');
     const right = this.bones.find((bone) => bone.name === 'RightEye');
     if (left && right) {
@@ -554,13 +559,39 @@ export class Viewer {
       this.liveVecA.lerpVectors(this.liveEyeL, this.liveEyeR, 0.5);
     } else {
       if (head) {
-        head.getWorldPosition(this.liveVecB);
-        this.liveVecA.copy(this.liveVecB).addScaledVector(this.liveUpAxis, 0.045 * k).addScaledVector(this.liveForwardAxis, 0.08 * k);
+        head.getWorldPosition(this.liveVecA);
+        this.liveVecA.y += 0.045 * k; this.liveVecA.z += 0.08 * k;
       } else {
         this.liveVecA.set(0, (this.height || 1.75) * 0.93, 0.02);
       }
     }
-    this.liveTarget.copy(this.liveVecA)
+    const now = performance.now();
+    const dt = Math.min(0.5, Math.max(0.001, (now - this.liveLastTime) / 1000));
+    this.liveLastTime = now;
+    let rawYaw = 0;
+    if (head && this.headRestValid) {
+      head.getWorldQuaternion(this.liveHeadQuat);
+      this.liveHeadDelta.copy(this.liveHeadQuat).multiply(this.headRestInv);
+      this.liveEuler.setFromQuaternion(this.liveHeadDelta, 'YXZ');
+      rawYaw = this.liveEuler.y * LIVE_YAW_FOLLOW;
+    }
+    if (!this.liveFilterReady) {
+      this.liveAnchor.copy(this.liveVecA); this.liveYaw = rawYaw; this.liveFilterReady = true;
+    } else {
+      // Operator-style follow: the camera eases after the eye midpoint and only
+      // turns part of the head's yaw, with no roll. It still frames the avatar
+      // through turns, sitting and lying clips without feeling bolted to the head.
+      this.liveAnchor.lerp(this.liveVecA, 1 - Math.exp(-dt * LIVE_ANCHOR_FOLLOW));
+      let deltaYaw = rawYaw - this.liveYaw;
+      deltaYaw = Math.atan2(Math.sin(deltaYaw), Math.cos(deltaYaw));
+      this.liveYaw += deltaYaw * (1 - Math.exp(-dt * LIVE_YAW_RATE));
+    }
+    this.liveEuler.set(0, this.liveYaw, 0, 'YXZ');
+    this.liveHeadDelta.setFromEuler(this.liveEuler);
+    this.liveRightAxis.set(1, 0, 0).applyQuaternion(this.liveHeadDelta);
+    this.liveUpAxis.set(0, 1, 0).applyQuaternion(this.liveHeadDelta);
+    this.liveForwardAxis.set(0, 0, 1).applyQuaternion(this.liveHeadDelta);
+    this.liveTarget.copy(this.liveAnchor)
       .addScaledVector(this.liveRightAxis, shot.target[0] * k)
       .addScaledVector(this.liveUpAxis, shot.target[1] * k)
       .addScaledVector(this.liveForwardAxis, shot.target[2] * k);
@@ -573,7 +604,7 @@ export class Viewer {
     const minDistance = (shot.minWidth * k) / (2 * tanHalf * aspect);
     const baseDistance = Math.max(0.001, offset.length());
     offset.multiplyScalar(Math.max(1, minDistance / baseDistance));
-    this.camera.up.copy(this.liveUpAxis);
+    this.camera.up.set(0, 1, 0);
     this.camera.fov = shot.fov;
     this.camera.position.copy(this.liveTarget).add(offset);
     this.camera.lookAt(this.liveTarget);
