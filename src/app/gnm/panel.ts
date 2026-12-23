@@ -160,6 +160,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
     liveViewsEl.append(b); liveButtons.push(b);
   }
   const liveCameraOptionByView = new Map<string, HTMLOptionElement>();
+  const liveAnimationOptionByClip = new Map<string, HTMLOptionElement>();
   for (const view of LIVE_CAMERA_VIEWS) {
     const option = new Option(view.label, view.key);
     liveCameraSelect.append(option); liveCameraOptionByView.set(view.key, option);
@@ -173,7 +174,8 @@ export function gnmMocapPanel(ctx: Ctx): void {
       syncLiveSelectors();
     }
   });
-  onClipsChange(() => { rebuildAnimationShortcutSelects(); syncLiveShortcutBindings(); syncLiveSelectors(); });
+  onClipsChange(() => { fillLiveAnimationOptions(); rebuildAnimationShortcutSelects(); syncLiveShortcutBindings(); syncLiveSelectors(); });
+  fillLiveAnimationOptions();
   addShortcutsDialog();
 
   function currentLiveAnimation(): string {
@@ -200,14 +202,22 @@ export function gnmMocapPanel(ctx: Ctx): void {
       const option = liveCameraOptionByView.get(view.key)!;
       option.textContent = digits.length ? `${digits.join('/')} · ${view.label}` : view.label;
     }
-    fillLiveAnimationOptions();
+    updateLiveAnimationOptionLabels();
     syncShortcutDialogValues();
   }
-  function fillLiveAnimationOptions() {
+  function updateLiveAnimationOptionLabels() {
     const pins = new Map<string, string[]>();
     for (let i = 0; i < LIVE_SHORTCUT_KEYS.length; i++) {
       const list = pins.get(liveAnimationShortcuts[i]) ?? []; list.push(LIVE_SHORTCUT_KEYS[i]); pins.set(liveAnimationShortcuts[i], list);
     }
+    for (const c of CLIPS) {
+      const option = liveAnimationOptionByClip.get(c.id); if (!option) continue;
+      const shortcuts = pins.get(c.id);
+      option.textContent = shortcuts?.length ? `Shift+${shortcuts.join('/Shift+')} · ${c.name}` : c.name;
+    }
+  }
+  function fillLiveAnimationOptions() {
+    liveAnimationOptionByClip.clear();
     liveAnimationSelect.replaceChildren(new Option('Bind pose (no animation)', 'bind'));
     const groups = new Map<string, HTMLOptGroupElement>();
     for (const c of CLIPS) {
@@ -216,10 +226,11 @@ export function gnmMocapPanel(ctx: Ctx): void {
         group = document.createElement('optgroup'); group.label = c.category;
         groups.set(c.category, group); liveAnimationSelect.append(group);
       }
-      const shortcuts = pins.get(c.id);
-      group.append(new Option(shortcuts?.length ? `Shift+${shortcuts.join('/Shift+')} · ${c.name}` : c.name, c.id));
+      const option = new Option(c.name, c.id);
+      group.append(option); liveAnimationOptionByClip.set(c.id, option);
     }
     liveAnimationSelect.title = `All ${CLIPS.length} animations — press Shift+1…0 for the ten pinned shortcuts`;
+    updateLiveAnimationOptionLabels();
     const wanted = currentLiveAnimation();
     liveAnimationSelect.value = [...liveAnimationSelect.options].some((o) => o.value === wanted) ? wanted : 'bind';
   }
@@ -248,15 +259,31 @@ export function gnmMocapPanel(ctx: Ctx): void {
     }
     select.value = [...select.options].some((o) => o.value === selected) ? selected : 'bind';
   }
+  function setAnimationShortcutSelect(select: HTMLSelectElement, value: string) {
+    const safe = value === 'bind' || clipById.has(value) ? value : 'bind';
+    select.replaceChildren(new Option(safe === 'bind' ? 'Bind pose (no animation)' : clipById.get(safe)!.name, safe));
+    select.dataset.expanded = 'false';
+    select.value = safe;
+  }
+  function expandAnimationShortcutSelect(select: HTMLSelectElement, value: string) {
+    if (select.dataset.expanded === 'true') return;
+    fillShortcutClipSelect(select, value);
+    select.dataset.expanded = 'true';
+  }
   function syncShortcutDialogValues() {
     for (let i = 0; i < shortcutCameraSelects.length; i++) shortcutCameraSelects[i].value = liveCameraShortcuts[i];
-    for (let i = 0; i < shortcutAnimationSelects.length; i++) shortcutAnimationSelects[i].value = liveAnimationShortcuts[i];
+    for (let i = 0; i < shortcutAnimationSelects.length; i++) {
+      const select = shortcutAnimationSelects[i], value = liveAnimationShortcuts[i];
+      if (select.dataset.expanded === 'true' && [...select.options].some((o) => o.value === value)) select.value = value;
+      else setAnimationShortcutSelect(select, value);
+    }
   }
   function rebuildAnimationShortcutSelects() {
     let changed = false;
     for (let i = 0; i < shortcutAnimationSelects.length; i++) {
       const select = shortcutAnimationSelects[i], old = liveAnimationShortcuts[i];
-      fillShortcutClipSelect(select, old);
+      if (select.dataset.expanded === 'true') fillShortcutClipSelect(select, old);
+      else setAnimationShortcutSelect(select, old);
       if (select.value !== old) { liveAnimationShortcuts[i] = select.value; changed = true; }
     }
     if (changed) saveLiveShortcuts();
@@ -280,7 +307,9 @@ export function gnmMocapPanel(ctx: Ctx): void {
 
       const animationSelect = document.createElement('select'); animationSelect.className = 'gnm-live-shortcut-select';
       animationSelect.setAttribute('aria-label', `Animation shortcut Shift+${digit}`);
-      fillShortcutClipSelect(animationSelect, liveAnimationShortcuts[i]);
+      setAnimationShortcutSelect(animationSelect, liveAnimationShortcuts[i]);
+      animationSelect.addEventListener('pointerdown', () => expandAnimationShortcutSelect(animationSelect, liveAnimationShortcuts[i]));
+      animationSelect.addEventListener('focus', () => expandAnimationShortcutSelect(animationSelect, liveAnimationShortcuts[i]));
       animationSelect.addEventListener('change', () => {
         liveAnimationShortcuts[i] = animationSelect.value; saveLiveShortcuts(); syncLiveShortcutBindings();
       });
@@ -295,7 +324,10 @@ export function gnmMocapPanel(ctx: Ctx): void {
       syncShortcutDialogValues();
       if (!shortcutsDialog.open) shortcutsDialog.showModal();
     });
-    shortcutsDialog.addEventListener('close', () => liveShortcutsBtn.focus());
+    shortcutsDialog.addEventListener('close', () => {
+      for (let i = 0; i < shortcutAnimationSelects.length; i++) setAnimationShortcutSelect(shortcutAnimationSelects[i], liveAnimationShortcuts[i]);
+      liveShortcutsBtn.focus();
+    });
     syncLiveShortcutBindings();
   }
   function markPreset(id: string) {

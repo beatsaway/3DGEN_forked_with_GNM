@@ -194,9 +194,12 @@ try {
 
   // Shortcut editor: remap both rows, save locally, close with Escape without leaving Go Live.
   await c.eval("document.getElementById('gnm-live-shortcuts').click(); true"); await sleep(200);
+  const collapsedAnimationOptions = await c.eval("document.querySelectorAll('#gnm-live-animation-shortcuts option').length");
+  await c.eval("document.querySelector('#gnm-live-animation-shortcuts select').focus(); true"); await sleep(80);
   const editorInitial = JSON.parse(await c.eval("JSON.stringify({open:document.getElementById('gnm-live-shortcuts-dialog').open,cam:[...document.querySelectorAll('#gnm-live-camera-shortcuts select')].map(s=>s.value),anim:[...document.querySelectorAll('#gnm-live-animation-shortcuts select')].map(s=>s.value),camCount:document.querySelector('#gnm-live-camera-shortcuts select').options.length,animCount:document.querySelector('#gnm-live-animation-shortcuts select').options.length})"));
-  console.log('Shortcut editor:', JSON.stringify({ open: editorInitial.open, cameraRows: editorInitial.cam.length, animationRows: editorInitial.anim.length, cameraOptions: editorInitial.camCount, animationOptions: editorInitial.animCount }));
+  console.log('Shortcut editor:', JSON.stringify({ open: editorInitial.open, cameraRows: editorInitial.cam.length, animationRows: editorInitial.anim.length, collapsedOptions: collapsedAnimationOptions, cameraOptions: editorInitial.camCount, expandedAnimationOptions: editorInitial.animCount }));
   assert.equal(editorInitial.open, true, 'the Shortcuts button opens the shortcut editor');
+  assert.ok(collapsedAnimationOptions <= 20, 'animation shortcut selects stay lightweight until the user opens one');
   assert.deepEqual(editorInitial.cam, [...'1234567890']); assert.deepEqual(editorInitial.anim, shortcutIds);
   assert.equal(editorInitial.camCount, 16); assert.equal(editorInitial.animCount, 262, 'each animation shortcut row offers Bind pose plus all 261 clips');
   await c.shot(path.join(root, 'tests/artifacts/gnm-go-live-shortcuts.png'));
