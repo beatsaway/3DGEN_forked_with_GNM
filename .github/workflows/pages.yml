@@ -20,19 +20,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
       - run: npm ci
-      - uses: actions/cache@v4
-        with:
-          path: |
-            vendor
-            public/assets
-          key: assets-${{ runner.os }}-${{ hashFiles('scripts/build-assets.ts', 'scripts/setup-assets.ts') }}
-      - run: npm run setup-assets
-      - run: npm run build
+      # This fork commits public/assets, GNM, MediaPipe and the face model, so
+      # Pages does not need the large local vendor tree or upstream downloads.
+      - run: npx vite build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
       - uses: actions/upload-pages-artifact@v3
