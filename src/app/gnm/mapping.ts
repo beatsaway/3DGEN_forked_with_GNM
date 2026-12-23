@@ -53,20 +53,23 @@ export function readShape(bs: ShapeWeights, name: string, mirror = false): numbe
 
 /** The five MakeHuman brow targets driven directly from MediaPipe's brow scores in live input. */
 export const LIVE_BROW_SHAPES = ['browInnerUp', 'browOuterUpLeft', 'browOuterUpRight', 'browDownLeft', 'browDownRight'] as const;
-const BROW_DEADZONE = 0.035;
+const BROW_DEADZONE = 0.025;
+const BROW_BOOST = 1.4;
 
 /**
  * Direct brow layer for live input. GNM's 21-D projection does not carry the outer-brow
  * raise or brow-down signals separately, so use the tracker's named brow scores instead
  * of borrowing eyelid components. Inner-up is shared; outer-up and brow-down are per side.
  * The panel smooths these targets over time before writing them to the character.
+ * BROW_BOOST and full 1.0 caps give the broad, high/low and asymmetric brow shapes
+ * streamers ask for; the expression-gain slider still scales everything down or up.
  */
 export function gnmLiveBrowWeights(bs: ShapeWeights, mirror = false, gain = 1): ShapeWeights {
-  const brow = (name: string, cap: number) => clamp((readShape(bs, name, mirror) - BROW_DEADZONE) * gain, 0, cap);
+  const brow = (name: string, cap: number) => clamp((readShape(bs, name, mirror) - BROW_DEADZONE) * gain * BROW_BOOST, 0, cap);
   return {
-    browInnerUp: brow('browInnerUp', 0.8),
-    browOuterUpLeft: brow('browOuterUpLeft', 0.75), browOuterUpRight: brow('browOuterUpRight', 0.75),
-    browDownLeft: brow('browDownLeft', 0.8), browDownRight: brow('browDownRight', 0.8),
+    browInnerUp: brow('browInnerUp', 1),
+    browOuterUpLeft: brow('browOuterUpLeft', 1), browOuterUpRight: brow('browOuterUpRight', 1),
+    browDownLeft: brow('browDownLeft', 1), browDownRight: brow('browDownRight', 1),
   };
 }
 

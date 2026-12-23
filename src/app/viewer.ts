@@ -53,9 +53,9 @@ export const LIVE_CAMERA_VIEWS: readonly LiveCameraView[] = [
 ];
 export const DEFAULT_LIVE_VIEW = '1';
 /** Operator-style follow: head position is smoothed, and only part of head yaw turns the camera. */
-const LIVE_ANCHOR_FOLLOW = 4.2;
-const LIVE_YAW_FOLLOW = 0.35;
-const LIVE_YAW_RATE = 3.0;
+const LIVE_ANCHOR_FOLLOW = 3.0;
+const LIVE_YAW_FOLLOW = 0.22;
+const LIVE_YAW_RATE = 2.2;
 
 /** three.js viewport that displays a generated Character. */
 export class Viewer {

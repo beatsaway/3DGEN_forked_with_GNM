@@ -8,6 +8,7 @@
  */
 import { FACE_SHAPE_NAMES } from '../../core/face';
 import { CLIPS, clipById, onClipsChange } from '../../core/anim/clips';
+import { DEFAULT_PARAMS, PRESETS } from '../../core/params';
 import { SETS } from '../../studio/catalog';
 import type { Ctx } from '../ui/context';
 import { LIVE_CAMERA_VIEWS, DEFAULT_LIVE_VIEW } from '../viewer';
@@ -30,6 +31,9 @@ const DEFAULT_LIVE_CAMERA_SHORTCUTS = [...LIVE_SHORTCUT_KEYS];
 const DEFAULT_LIVE_ANIMATION_SHORTCUTS = ['idle', 'talk', 'talk_gestures', 'wave', 'cheer', 'laugh', 'clap', 'dance_groove', 'dance_bounce', 'model_walk'] as const;
 /** Ten lightweight Studio backdrops; 0 is the plain builder stage. The Scene dropdown has all 75 sets. */
 const DEFAULT_LIVE_SCENE_SHORTCUTS = ['portrait', 'cyclorama', 'art-gallery', 'photo-loft', 'bedroom', 'living-room', 'office', 'recording-studio', 'city-rooftop', ''] as const;
+/** The first ten ready-made characters, in the same order as Quick build's list. */
+const LIVE_CHARACTER_NAMES = Object.keys(PRESETS);
+const DEFAULT_LIVE_CHARACTER_SHORTCUTS = LIVE_CHARACTER_NAMES.slice(0, 10);
 const LIVE_SHORTCUTS_KEY = '3dgen.goLiveShortcuts.v1';
 const SCENE_PREFIX_MS = 3000;
 const LIVE_SCENE_IDS = new Set<string>(SETS.map((scene) => scene.id));
@@ -80,6 +84,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
   const shortcutCameraRows = $id('gnm-live-camera-shortcuts');
   const shortcutAnimationRows = $id('gnm-live-animation-shortcuts');
   const shortcutSceneRows = $id('gnm-live-scene-shortcuts');
+  const shortcutCharacterRows = $id('gnm-live-character-shortcuts');
   const shortcutDefaultsBtn = $id<HTMLButtonElement>('gnm-live-shortcuts-defaults');
   const liveCollapseBtn = $id<HTMLButtonElement>('gnm-live-collapse');
   const liveCollapseLabel = liveCollapseBtn.querySelector<HTMLElement>('.gnm-live-collapse-label');
@@ -98,10 +103,14 @@ export function gnmMocapPanel(ctx: Ctx): void {
   let liveCameraShortcuts: string[] = [...DEFAULT_LIVE_CAMERA_SHORTCUTS];
   let liveAnimationShortcuts: string[] = [...DEFAULT_LIVE_ANIMATION_SHORTCUTS];
   let liveSceneShortcuts: string[] = [...DEFAULT_LIVE_SCENE_SHORTCUTS];
+  let liveCharacterShortcuts: string[] = [...DEFAULT_LIVE_CHARACTER_SHORTCUTS];
   let liveSceneKey = '';
   let sceneArmed = false;
   let scenePrefixTimer = 0;
   let sceneLoading = false;
+  let characterLoading: string | null = null;
+  let characterArmed = false;
+  let characterPrefixTimer = 0;
   let liveSelfViewVisible = false;
   let source: Source = 'idle';
   let presetWeights: ShapeWeights = {};
@@ -133,13 +142,15 @@ export function gnmMocapPanel(ctx: Ctx): void {
   const shortcutCameraSelects: HTMLSelectElement[] = [];
   const shortcutAnimationSelects: HTMLSelectElement[] = [];
   const shortcutSceneSelects: HTMLSelectElement[] = [];
+  const shortcutCharacterSelects: HTMLSelectElement[] = [];
   loadLiveShortcuts();
   function loadLiveShortcuts() {
     const camera = [...DEFAULT_LIVE_CAMERA_SHORTCUTS];
     const animation: string[] = [...DEFAULT_LIVE_ANIMATION_SHORTCUTS];
     const scene: string[] = [...DEFAULT_LIVE_SCENE_SHORTCUTS];
+    const character: string[] = [...DEFAULT_LIVE_CHARACTER_SHORTCUTS];
     try {
-      const saved = JSON.parse(localStorage.getItem(LIVE_SHORTCUTS_KEY) ?? 'null') as { camera?: unknown; animation?: unknown; scene?: unknown } | null;
+      const saved = JSON.parse(localStorage.getItem(LIVE_SHORTCUTS_KEY) ?? 'null') as { camera?: unknown; animation?: unknown; scene?: unknown; character?: unknown } | null;
       if (saved && typeof saved === 'object') {
         if (Array.isArray(saved.camera)) for (let i = 0; i < LIVE_SHORTCUT_KEYS.length; i++) {
           const key = saved.camera[i];
@@ -153,12 +164,16 @@ export function gnmMocapPanel(ctx: Ctx): void {
           const key = saved.scene[i];
           if (typeof key === 'string' && (key === '' || LIVE_SCENE_IDS.has(key))) scene[i] = key;
         }
+        if (Array.isArray(saved.character)) for (let i = 0; i < LIVE_SHORTCUT_KEYS.length; i++) {
+          const name = saved.character[i];
+          if (typeof name === 'string' && Object.hasOwn(PRESETS, name)) character[i] = name;
+        }
       }
     } catch { /* optional local preference */ }
-    liveCameraShortcuts = camera; liveAnimationShortcuts = animation; liveSceneShortcuts = scene;
+    liveCameraShortcuts = camera; liveAnimationShortcuts = animation; liveSceneShortcuts = scene; liveCharacterShortcuts = character;
   }
   function saveLiveShortcuts() {
-    try { localStorage.setItem(LIVE_SHORTCUTS_KEY, JSON.stringify({ camera: liveCameraShortcuts, animation: liveAnimationShortcuts, scene: liveSceneShortcuts })); } catch { /* optional local preference */ }
+    try { localStorage.setItem(LIVE_SHORTCUTS_KEY, JSON.stringify({ camera: liveCameraShortcuts, animation: liveAnimationShortcuts, scene: liveSceneShortcuts, character: liveCharacterShortcuts })); } catch { /* optional local preference */ }
   }
 
   const semBars: HTMLElement[] = [];
@@ -222,11 +237,15 @@ export function gnmMocapPanel(ctx: Ctx): void {
     return key ? LIVE_SCENE_NAMES.get(key) ?? key : 'Studio backdrop';
   }
   function syncLiveShortcutHint(): void {
+    const busy = sceneLoading || !!characterLoading;
     liveNumberModeEl.textContent = sceneLoading ? `Loading ${liveSceneLabel(liveSceneKey)}…`
-      : sceneArmed ? 'Scene: press 1–0' : '1–0 Views · Shift+1–0 Animations · S→1–0 Scenes';
-    liveNumberModeEl.dataset.mode = sceneLoading ? 'loading' : sceneArmed ? 'scene' : 'guide';
+      : characterLoading ? `Loading ${liveCharacterLabel(characterLoading)}…`
+        : sceneArmed ? 'Scene: press 1–0'
+          : characterArmed ? 'Character: press 1–0'
+            : '1–0 Views · Shift+1–0 Animations · S→1–0 Scenes · C→1–0 Characters';
+    liveNumberModeEl.dataset.mode = busy ? 'loading' : sceneArmed || characterArmed ? 'scene' : 'guide';
     liveSceneSelect.setAttribute('aria-busy', String(sceneLoading));
-    liveViewsEl.setAttribute('aria-label', 'Camera view shortcuts; press 1–0 for views, Shift+1–0 for animations, or S then 1–0 for scenes.');
+    liveViewsEl.setAttribute('aria-label', 'Go Live shortcuts; press 1–0 for camera views, Shift+1–0 for animations, S then 1–0 for scenes, C then 1–0 for characters, or Tab for self view.');
   }
   function syncLiveNumberButtons(): void {
     for (let i = 0; i < liveButtons.length; i++) {
@@ -247,9 +266,21 @@ export function gnmMocapPanel(ctx: Ctx): void {
     sceneArmed = false; window.clearTimeout(scenePrefixTimer); syncLiveShortcutHint();
   }
   function armSceneNumbers(): void {
+    clearCharacterPrefix();
     sceneArmed = true;
     window.clearTimeout(scenePrefixTimer);
     scenePrefixTimer = window.setTimeout(() => { sceneArmed = false; syncLiveShortcutHint(); }, SCENE_PREFIX_MS);
+    syncLiveShortcutHint();
+  }
+  function clearCharacterPrefix(): void {
+    if (!characterArmed) return;
+    characterArmed = false; window.clearTimeout(characterPrefixTimer); syncLiveShortcutHint();
+  }
+  function armCharacterNumbers(): void {
+    clearScenePrefix();
+    characterArmed = true;
+    window.clearTimeout(characterPrefixTimer);
+    characterPrefixTimer = window.setTimeout(() => { characterArmed = false; syncLiveShortcutHint(); }, SCENE_PREFIX_MS);
     syncLiveShortcutHint();
   }
   function syncLiveShortcutBindings() {
@@ -360,6 +391,21 @@ export function gnmMocapPanel(ctx: Ctx): void {
     fillShortcutSceneSelect(select, value);
     select.dataset.expanded = 'true';
   }
+  function fillShortcutCharacterSelect(select: HTMLSelectElement, selected: string) {
+    select.replaceChildren(...LIVE_CHARACTER_NAMES.map((name) => new Option(name, name)));
+    select.value = Object.hasOwn(PRESETS, selected) ? selected : LIVE_CHARACTER_NAMES[0];
+  }
+  function setCharacterShortcutSelect(select: HTMLSelectElement, value: string) {
+    const safe = Object.hasOwn(PRESETS, value) ? value : LIVE_CHARACTER_NAMES[0];
+    select.replaceChildren(new Option(safe, safe));
+    select.dataset.expanded = 'false';
+    select.value = safe;
+  }
+  function expandCharacterShortcutSelect(select: HTMLSelectElement, value: string) {
+    if (select.dataset.expanded === 'true') return;
+    fillShortcutCharacterSelect(select, value);
+    select.dataset.expanded = 'true';
+  }
   function syncShortcutDialogValues() {
     for (let i = 0; i < shortcutCameraSelects.length; i++) shortcutCameraSelects[i].value = liveCameraShortcuts[i];
     for (let i = 0; i < shortcutAnimationSelects.length; i++) {
@@ -371,6 +417,11 @@ export function gnmMocapPanel(ctx: Ctx): void {
       const select = shortcutSceneSelects[i], value = liveSceneShortcuts[i];
       if (select.dataset.expanded === 'true' && [...select.options].some((o) => o.value === value)) select.value = value;
       else setSceneShortcutSelect(select, value);
+    }
+    for (let i = 0; i < shortcutCharacterSelects.length; i++) {
+      const select = shortcutCharacterSelects[i], value = liveCharacterShortcuts[i];
+      if (select.dataset.expanded === 'true' && [...select.options].some((o) => o.value === value)) select.value = value;
+      else setCharacterShortcutSelect(select, value);
     }
   }
   function rebuildAnimationShortcutSelects() {
@@ -419,11 +470,22 @@ export function gnmMocapPanel(ctx: Ctx): void {
         liveSceneShortcuts[i] = sceneSelect.value; saveLiveShortcuts(); syncLiveShortcutBindings();
       });
       addRow(`S→${digit}`, sceneSelect, shortcutSceneRows); shortcutSceneSelects.push(sceneSelect);
+
+      const characterSelect = document.createElement('select'); characterSelect.className = 'gnm-live-shortcut-select';
+      characterSelect.setAttribute('aria-label', `Character shortcut C then ${digit}`);
+      setCharacterShortcutSelect(characterSelect, liveCharacterShortcuts[i]);
+      characterSelect.addEventListener('pointerdown', () => expandCharacterShortcutSelect(characterSelect, liveCharacterShortcuts[i]));
+      characterSelect.addEventListener('focus', () => expandCharacterShortcutSelect(characterSelect, liveCharacterShortcuts[i]));
+      characterSelect.addEventListener('change', () => {
+        liveCharacterShortcuts[i] = characterSelect.value; saveLiveShortcuts(); syncLiveShortcutBindings();
+      });
+      addRow(`C→${digit}`, characterSelect, shortcutCharacterRows); shortcutCharacterSelects.push(characterSelect);
     }
     shortcutDefaultsBtn.addEventListener('click', () => {
       liveCameraShortcuts = [...DEFAULT_LIVE_CAMERA_SHORTCUTS];
       liveAnimationShortcuts = [...DEFAULT_LIVE_ANIMATION_SHORTCUTS];
       liveSceneShortcuts = [...DEFAULT_LIVE_SCENE_SHORTCUTS];
+      liveCharacterShortcuts = [...DEFAULT_LIVE_CHARACTER_SHORTCUTS];
       saveLiveShortcuts(); syncLiveShortcutBindings();
     });
     liveShortcutsBtn.addEventListener('click', () => {
@@ -433,6 +495,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
     shortcutsDialog.addEventListener('close', () => {
       for (let i = 0; i < shortcutAnimationSelects.length; i++) setAnimationShortcutSelect(shortcutAnimationSelects[i], liveAnimationShortcuts[i]);
       for (let i = 0; i < shortcutSceneSelects.length; i++) setSceneShortcutSelect(shortcutSceneSelects[i], liveSceneShortcuts[i]);
+      for (let i = 0; i < shortcutCharacterSelects.length; i++) setCharacterShortcutSelect(shortcutCharacterSelects[i], liveCharacterShortcuts[i]);
       liveShortcutsBtn.focus();
     });
     syncLiveShortcutBindings();
@@ -457,6 +520,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
   function setLiveView(key: string) {
     if (!LIVE_CAMERA_VIEWS.some((view) => view.key === key)) return;
     clearScenePrefix();
+    clearCharacterPrefix();
     liveView = key;
     syncLiveNumberButtons();
     if (liveCameraSelect.value !== key) liveCameraSelect.value = key;
@@ -465,6 +529,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
   function setLiveScene(key: string) {
     const safe = key === '' || LIVE_SCENE_IDS.has(key) ? key : '';
     clearScenePrefix();
+    clearCharacterPrefix();
     liveSceneKey = safe;
     if (liveSceneSelect.value !== safe) liveSceneSelect.value = safe;
     if (!presentation) { sceneLoading = false; syncLiveNumberButtons(); return; }
@@ -476,6 +541,19 @@ export function gnmMocapPanel(ctx: Ctx): void {
       if (liveSceneKey === safe) { liveSceneKey = ''; liveSceneSelect.value = ''; sceneLoading = false; syncLiveNumberButtons(); }
       say('That background scene could not be loaded.', true, true);
     });
+  }
+  function liveCharacterLabel(name: string): string {
+    return name.replace(/^The /, '');
+  }
+  function setLiveCharacter(name: string) {
+    if (!Object.hasOwn(PRESETS, name)) return;
+    if (!ctx.store.imported && ctx.store.params.name === name && ctx.store.current?.params.name === name) return;
+    clearScenePrefix();
+    clearCharacterPrefix();
+    if (ctx.store.imported) ctx.store.leaveImported();
+    characterLoading = name;
+    syncLiveShortcutHint();
+    ctx.store.replaceAll({ ...DEFAULT_PARAMS, ...PRESETS[name], name, detail: ctx.store.params.detail });
   }
   function setLiveBarCollapsed(collapsed: boolean) {
     liveBarCollapsed = collapsed;
@@ -592,6 +670,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
     liveStateEl.textContent = 'CAMERA LIVE';
     setLiveBarCollapsed(false);
     setLiveSelfView(false);
+    characterArmed = false; window.clearTimeout(characterPrefixTimer);
     setLiveView(liveView);
     fillLiveAnimationOptions();
     syncLiveSelectors();
@@ -606,6 +685,7 @@ export function gnmMocapPanel(ctx: Ctx): void {
     if (shortcutsDialog.open) shortcutsDialog.close();
     setLiveSelfView(false);
     liveSelfView.srcObject = null;
+    characterArmed = false; window.clearTimeout(characterPrefixTimer); characterLoading = null;
     sceneArmed = false; sceneLoading = false; window.clearTimeout(scenePrefixTimer); syncLiveNumberButtons();
     void ctx.viewer.setLiveScene(null);
     ctx.viewer.setLiveCamera(null);
@@ -620,7 +700,12 @@ export function gnmMocapPanel(ctx: Ctx): void {
     faceWeights = new Float32Array(faceNames.length);
   }
   refreshFaceNames();
-  ctx.store.on('character', () => { refreshFaceNames(); });
+  ctx.store.on('character', () => {
+    refreshFaceNames();
+    if (characterLoading && ctx.store.current?.params.name === characterLoading) {
+      characterLoading = null; syncLiveShortcutHint();
+    }
+  });
   ctx.store.on('clip', () => syncLiveSelectors());
 
   function ensureEngine(): Promise<GnmHeadTheatre> {
@@ -814,11 +899,18 @@ export function gnmMocapPanel(ctx: Ctx): void {
       if (isOpen) setOpen(false); else stopAll();
       return;
     }
+    if (e.key === 'Tab' || e.code === 'Tab') {
+      e.preventDefault(); e.stopPropagation();
+      clearScenePrefix(); clearCharacterPrefix();
+      if (!e.repeat) setLiveSelfView(!liveSelfViewVisible);
+      return;
+    }
     const digit = liveShortcutDigit(e);
     if (digit) {
       e.preventDefault(); e.stopPropagation();
       const index = digit === '0' ? 9 : Number(digit) - 1;
-      if (e.shiftKey) { clearScenePrefix(); playLiveShortcut(digit); }
+      if (e.shiftKey) { clearScenePrefix(); clearCharacterPrefix(); playLiveShortcut(digit); }
+      else if (characterArmed) { clearCharacterPrefix(); setLiveCharacter(liveCharacterShortcuts[index]); }
       else if (sceneArmed) setLiveScene(liveSceneShortcuts[index]);
       else setLiveView(liveCameraShortcuts[index]);
       return;
@@ -828,13 +920,12 @@ export function gnmMocapPanel(ctx: Ctx): void {
       armSceneNumbers();
       return;
     }
-    if (e.code === 'KeyC' || e.key.toLowerCase() === 'c') {
+    if (!e.shiftKey && (e.code === 'KeyC' || e.key.toLowerCase() === 'c')) {
       e.preventDefault(); e.stopPropagation();
-      clearScenePrefix();
-      setLiveSelfView(!liveSelfViewVisible);
+      armCharacterNumbers();
     }
   }, true);
-  window.addEventListener('pointerdown', () => { if (presentation) clearScenePrefix(); }, true);
+  window.addEventListener('pointerdown', () => { if (presentation) { clearScenePrefix(); clearCharacterPrefix(); } }, true);
   // Keep Go Live through tab switches. Background tabs throttle animation frames, so face
   // tracking may pause while hidden and resumes on return; the capture and live UI stay on.
 
@@ -934,9 +1025,11 @@ export function gnmMocapPanel(ctx: Ctx): void {
     get liveAnimation() { return currentLiveAnimation(); }, get liveAnimationShortcuts() { return [...liveAnimationShortcuts]; },
     get liveCameraShortcuts() { return [...liveCameraShortcuts]; },
     get liveScene() { return liveSceneKey; }, get liveSceneShortcuts() { return [...liveSceneShortcuts]; },
+    get liveCharacterShortcuts() { return [...liveCharacterShortcuts]; }, get liveCharacter() { return ctx.store.params.name; },
+    get characterLoading() { return characterLoading; }, get characterArmed() { return characterArmed; },
     get sceneArmed() { return sceneArmed; }, get sceneLoading() { return sceneLoading; },
     setOpen, startDemo: () => void startDemo(), startPreset: (id: string) => void startPreset(id), stop: () => stopAll(),
-    setLiveView, setLiveScene,
+    setLiveView, setLiveScene, setLiveCharacter,
     inject(weights: ShapeWeights, matrix: number[] | null = null, hasFace = true) {
       exitPresentation();
       tracker?.stop(); panel.classList.remove('gnm-camera-on');

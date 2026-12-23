@@ -723,7 +723,7 @@ main.dropping::after { content: 'Drop a character model (GLB, glTF, VRM or FBX),
 .gnm-live-shortcuts-head p { margin: 0; max-width: 680px; color: #aeb7ba; font-size: 12px; line-height: 1.45; }
 .gnm-live-shortcuts-done { flex: 0 0 auto; padding: 6px 12px; border: 1px solid #ffb56f; border-radius: 6px; background: #ffb56f; color: #24140e; font-size: 12px; font-weight: 650; cursor: pointer; }
 .gnm-live-shortcuts-done:hover { background: #ffc487; }
-.gnm-live-shortcuts-columns { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; padding: 4px 20px 16px; }
+.gnm-live-shortcuts-columns { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 4px 20px 16px; }
 .gnm-live-shortcuts-columns h3 { margin: 0 0 8px; color: #aeb7ba; font-size: 10px; font-weight: 650; letter-spacing: .09em; text-transform: uppercase; }
 .gnm-live-shortcut-rows { display: grid; gap: 5px; }
 .gnm-live-shortcut-row { display: grid; grid-template-columns: 54px minmax(0, 1fr); align-items: center; gap: 8px; }
