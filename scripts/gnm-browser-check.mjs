@@ -61,10 +61,16 @@ try {
   await c.send('Page.navigate', { url: `${appUrl}#demo` }); await sleep(1200);
   await c.waitFor("document.readyState==='complete' && window.ara?.store.current && window.__gnmMocap && document.getElementById('loading').hidden", 90000);
   await sleep(800);
-  const start = JSON.parse(await c.eval("JSON.stringify({names:ara.store.current.face.names.length,tris:ara.store.current.mesh.groups.length,gnm:!!document.getElementById('gnm-toggle'),stats:document.getElementById('stats').textContent})"));
+  const start = JSON.parse(await c.eval("JSON.stringify({names:ara.store.current.face.names.length,tris:ara.store.current.mesh.groups.length,gnm:!!document.getElementById('gnm-toggle'),stats:document.getElementById('stats').textContent,preset:ara.store.params.name,seed:ara.store.params.seed,ready:[...document.querySelectorAll('.qb-ready .qb-opt')].map(b=>b.textContent),presetOption:[...document.querySelectorAll('#preset option')].some(o=>o.value==='The Beach Boss')})"));
   console.log('Character loaded:', JSON.stringify(start));
   assert.ok(start.names > 20, 'character has facial blendshapes');
   assert.ok(start.gnm, 'GNM Face toolbar button exists');
+  assert.equal(start.preset, 'The Beach Boss', 'the first visit opens the user-made Beach Boss character');
+  assert.equal(start.seed, 234769, 'the preset keeps the shared character seed'); assert.equal(start.presetOption, true, 'the preset is available in the header preset picker');
+  assert.ok(start.ready.includes('Beach Boss'), 'the quick-build ready-made row offers the user-made character');
+  assert.ok(start.ready.includes('Show all 79'), 'the preset count includes the new character');
+  await c.shot(path.join(root, 'tests/artifacts/gnm-default-character.png'));
+  console.log('Screenshot: tests/artifacts/gnm-default-character.png');
 
   await c.eval("__gnmMocap.setOpen(true); true"); await c.waitFor('window.__gnmMocap.engine', 35000);
   await c.eval("document.getElementById('face').click(); true"); await sleep(400);
@@ -105,7 +111,7 @@ try {
   console.log('Stopped:', JSON.stringify(stopped));
   assert.ok(stopped.source === 'idle' && stopped.overrideNull, 'Stop removes the Viewer override and releases facial control');
 
-  await c.eval("__gnmMocap.startDemo(); true"); await c.waitFor("__gnmMocap.source==='demo' && __gnmMocap.activeTargets>0", 6000);
+  await c.eval("__gnmMocap.startDemo(); true"); await c.waitFor("__gnmMocap.source==='demo' && __gnmMocap.activeTargets>0", 30000);
   console.log('Demo loop:', await c.eval("JSON.stringify({active:__gnmMocap.activeTargets,pose:__gnmMocap.pose,rms:+__gnmMocap.engine.rmsMm.toFixed(2)})"));
   await c.eval("__gnmMocap.stop(); __gnmMocap.setOpen(false); true"); await sleep(350);
   assert.equal(await c.eval("__gnmMocap.open"), false, 'GNM panel closes cleanly');

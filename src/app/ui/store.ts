@@ -9,13 +9,13 @@
  *  - 'imported': an imported character (a model file) was opened, or Ara's own character came back.
  */
 import type { Character } from '../../core/human';
-import { DEFAULT_PARAMS, type HumanParams } from '../../core/params';
+import { DEFAULT_PARAMS, FIRST_VISIT_CHARACTER, PRESETS, type HumanParams } from '../../core/params';
 import { DEFAULT_EXPORT, type ExportSettings } from '../../export';
 
 type Events = { sync: []; params: []; export: []; character: [Character, HumanParams, number]; clip: [string]; imported: [] };
 
 export class Store {
-  params: HumanParams = loadSaved() ?? { ...DEFAULT_PARAMS, name: 'Athletic man' };
+  params: HumanParams = loadSaved() ?? { ...DEFAULT_PARAMS, ...PRESETS[FIRST_VISIT_CHARACTER], name: FIRST_VISIT_CHARACTER };
   current: Character | undefined;
   /** The imported character shown instead of one built from params (its ID), kept across reloads. */
   imported: string | undefined = savedImport();

@@ -137,7 +137,7 @@ npx vite build               # production bundle
 
 `npm run test:gnm:browser` starts a temporary Vite dev server and Chrome. It passed in this workspace:
 
-- generated character loaded with **34 face shapes** and 48,988 triangles;
+- a first visit with no saved character opened **The Beach Boss** — the shared character as a built-in preset (seed 234769, **34 face shapes**, 92,998 triangles). The Quick build ready-made row showed **Beach Boss** first and `Show all 79`, and the header preset picker offered it; screenshot `tests/artifacts/gnm-default-character.png`;
 - GNM **Smile** set its own `mouthSmile` influence to 1 and other face weights in `ara.viewer.mesh.morphTargetInfluences` (screenshot above);
 - GNM **Wink L** drove `eyeBlinkLeft` to 1 and `eyeBlinkRight` to 0; Viewer's actual influence followed (0.90 at the sample instant);
 - a synthetic tracker frame (ARKit scores + yaw matrix) produced active GNM face targets, the actual GNM head evaluated (RMS > 0), and the character's head rotated by about 25–28°;

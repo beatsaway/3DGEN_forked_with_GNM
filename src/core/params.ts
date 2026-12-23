@@ -195,8 +195,132 @@ export function yearsToAge(y: number): number {
   return 0.5 + ((y - 25) / 65) * 0.5;
 }
 
+export const FIRST_VISIT_CHARACTER = 'The Beach Boss';
+
 export const PRESETS: Record<string, Partial<HumanParams>> = {
   // Newest characters first.
+  // Player-made character from a shared builder link; also the first-visit default.
+  'The Beach Boss': {
+    "seed": 234769,
+    "age": 0.8,
+    "muscle": 0.95,
+    "weight": 0.55,
+    "proportions": 0.75,
+    "attractiveness": 0.6,
+    "african": 1,
+    "asian": 0,
+    "caucasian": 0,
+    "modifiers": {
+      "forehead/forehead-scale-vert": -0.26361892553977667,
+      "forehead/forehead-temple": -0.08286049333401024,
+      "eyebrows/eyebrows-trans": -0.034360970556735995,
+      "eyes/eye-eyefold": 0.009611594304442405,
+      "eyes/eye-height2": -0.5258980012033134,
+      "eyes/eye-push1": -0.3266283894889057,
+      "eyes/eye-trans": 0.1433071851497516,
+      "eyes/eye-scale": -0.137562416610308,
+      "eyes/eye-corner1": -0.076738520571962,
+      "eyes/eye-corner2": -0.5334753387607634,
+      "nose/nose-scale-vert": 0.26184399663470687,
+      "nose/nose-scale-horiz": -0.49917197059839963,
+      "nose/nose-scale-depth": 0.4018102880800143,
+      "nose/nose-nostrils-width": -0.28267643256112934,
+      "nose/nose-point-width": 0.435978625388816,
+      "nose/nose-curve": 0.009960452606901525,
+      "nose/nose-hump": -0.05323013225570321,
+      "nose/nose-volume": 0.07726895702071487,
+      "nose/nose-point": -0.2307905460242182,
+      "nose/nose-flaring": -0.19258219236508012,
+      "mouth/mouth-scale-horiz": -0.3327960608527064,
+      "mouth/mouth-scale-vert": -0.1361587813589722,
+      "mouth/mouth-lowerlip-height": 0.3011883063009009,
+      "mouth/mouth-upperlip-height": -0.04358327423688024,
+      "mouth/mouth-angles": -0.09506666483357548,
+      "mouth/mouth-lowerlip-volume": -0.16740904881153254,
+      "mouth/mouth-upperlip-volume": 0.42110612518154084,
+      "mouth/mouth-cupidsbow": 0.3655410734005272,
+      "ears/ear-scale": -0.4347503694007173,
+      "ears/ear-lobe": -0.22152403662912548,
+      "ears/ear-rot": 0.20971254911273718,
+      "chin/chin-jaw-drop": 0.1811932656913996,
+      "chin/chin-prominent": 0.38240115819498893,
+      "chin/chin-width": 0.12642606045119464,
+      "chin/chin-height": 0.29618716100230813,
+      "chin/chin-bones": 0.1400060746818781,
+      "cheek/cheek-volume": -0.2146982653066516,
+      "cheek/cheek-bones": 0.06498395637609064,
+      "head/head-square": 0.11886229938827456
+    },
+    "eyes": "darkbrown",
+    "hair": "cornrows",
+    "hairTint": "#16120f",
+    "hairColor": "#16120f",
+    "hairSides": "skin",
+    "hairline": "straight",
+    "facialHair": "mustache_stubble",
+    "beardColor": "#16120f",
+    "earrings": "big_hoops",
+    "outfit": "none",
+    "bottom": "resort_shorts",
+    "accessories": [
+      "keeper_gloves",
+      "cuban_chain"
+    ],
+    "garmentStyles": {
+      "silk_blouse": {
+        "pattern": "satin",
+        "color": "#2b55a8",
+        "color2": "#f2f2ef"
+      },
+      "overcoat": {
+        "pattern": "linen",
+        "color": "#3a3d44",
+        "color2": "#b0211f"
+      },
+      "suit_trousers": {
+        "pattern": "suiting",
+        "color": "#16171a",
+        "color2": "#16171a"
+      },
+      "uniform_shirt": {
+        "pattern": "solid",
+        "color": "#2b55a8",
+        "color2": "#1d2a4a"
+      },
+      "uniform_shirt_long": {
+        "pattern": "solid",
+        "color": "#141519",
+        "color2": "#24262c"
+      },
+      "uniform_trousers": {
+        "pattern": "solid",
+        "color": "#16171a",
+        "color2": "#e8dcc4"
+      },
+      "beret": {
+        "pattern": "solid",
+        "color": "#141519",
+        "color2": "#c9ccd2"
+      },
+      "utility_belt": {
+        "pattern": "leather",
+        "color": "#111111"
+      },
+      "set_prison_jumpsuit": {
+        "pattern": "solid",
+        "color": "#6b4a32",
+        "color2": "#2a6f73"
+      },
+      "resort_shorts": {
+        "pattern": "tropical",
+        "color": "#1f5f8b",
+        "color2": "#f2c14e"
+      }
+    },
+    "shoes": "flipflops",
+    "weapon": "pistol",
+    "vehicle": "auto"
+  },
   'The Resort Guest': {
     gender: 1, age: 0.53, muscle: 0.48, weight: 0.48, height: 0.59,
     african: 0.72, asian: 0.08, caucasian: 0.2, eyes: 'brown', hair: 'short02', facialHair: 'stubble',
